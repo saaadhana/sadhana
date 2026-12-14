@@ -9,101 +9,160 @@
   <link rel="apple-touch-icon" href="assets/app-logo.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,500&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Lora:ital,wght@0,500;0,600;0,700;1,500&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Sans+Kannada:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="styles.css" />
   <script src="https://accounts.google.com/gsi/client" async defer></script>
 </head>
 <body>
-  <!-- Full-Screen Devotional Sign-In Page (shown first before entering the Dashboard) -->
-  <section id="authGate" class="auth-gate" aria-label="Sign in to SADHANA">
-    <div class="auth-gate-card">
-      <img src="assets/app-logo.png" alt="Śrīla Prabhupāda" class="auth-gate-logo" />
-      <div class="auth-gate-mantra">Hare Krishna · Daily Devotional Companion</div>
-      <div class="auth-gate-brand">SĀDHANA</div>
-      <h1 id="authGateTitle">Begin Your Daily Practice</h1>
-      <p class="auth-gate-copy">A calm, ad-free space to track your Japa, Hearing, Reading, Service, and Worship.</p>
-      <ul class="auth-gate-points">
-        <li>✓ Private to your own Google Drive</li>
-        <li>✓ Daily verified Śrīla Prabhupāda wisdom</li>
-        <li>✓ 100% free &amp; easy for all ages</li>
-      </ul>
-      <button id="btnGateSignIn" class="google-signin-btn" type="button">
-        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
-          <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
-          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
-          <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
-          <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
-        </svg>
-        <span>Sign in with Google</span>
-      </button>
-      <p id="authGateError" class="auth-gate-error" style="display:none;"></p>
-      <p class="auth-gate-privacy">
-        Your journal stays exclusively in your own Google Sheet.
-        <a href="privacy.html">Privacy Policy</a> · <a href="terms.html">Terms</a>
-      </p>
+  <!-- Full-Screen Devotional Landing & Sign-In Page (shown first before entering the Dashboard) -->
+  <section id="authGate" class="auth-gate" aria-label="Welcome to SADHANA">
+    <div class="ambient-bg" aria-hidden="true">
+      <span class="ambient-orb orb-1"></span>
+      <span class="ambient-orb orb-2"></span>
+      <span class="ambient-orb orb-3"></span>
+    </div>
+    <div class="landing-wrap">
+      <header class="landing-top landing-bar">
+        <div class="landing-brand-row">
+          <img src="assets/tilak-logo.png" alt="SADHANA Logo" class="landing-logo-pure" />
+          <div>
+            <div class="auth-gate-brand">SĀDHANA</div>
+            <div class="auth-gate-sub" data-i18n="brandSub">DAILY DEVOTIONAL TRACKER</div>
+          </div>
+        </div>
+        <div class="lang-switch" role="group" aria-label="Choose language">
+          <button type="button" class="lang-btn active" data-lang-btn="en">English</button>
+          <button type="button" class="lang-btn" data-lang-btn="hi">हिन्दी</button>
+          <button type="button" class="lang-btn" data-lang-btn="kn">ಕನ್ನಡ</button>
+        </div>
+      </header>
+
+      <div class="landing-hero-centered">
+        <div class="auth-gate-card">
+          <div class="auth-gate-mantra" data-i18n="hareKrishna">Hare Krishna</div>
+          <h1 id="authGateTitle" data-i18n="landingTitle">Track Your Daily Offering</h1>
+          <p class="auth-gate-copy" data-i18n="landingCopy">Sign in with Google to open your personal devotional space, set your daily goals, and practice and grow daily. Receive Śrīla Prabhupāda’s daily wisdom.</p>
+          <button id="btnGateSignIn" class="google-signin-btn" type="button">
+            <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"/>
+              <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"/>
+            </svg>
+            <span data-i18n="signInGoogle">Sign in with Google</span>
+          </button>
+          <p id="authGateError" class="auth-gate-error" style="display:none;"></p>
+        </div>
+      </div>
+
+      <!-- 3-Step Visual Guide Before Logging In -->
+      <section class="landing-steps" aria-label="How SADHANA works">
+        <div class="landing-step-card">
+          <div class="step-num">01</div>
+          <h3 data-i18n="step1Title">Sign in once</h3>
+          <p data-i18n="step1Desc">Sign in with Google to open your personal devotional space.</p>
+        </div>
+
+        <div class="landing-step-card">
+          <div class="step-num">02</div>
+          <h3 data-i18n="step2Title">Set your daily goals</h3>
+          <p data-i18n="step2Desc">Choose your own comfortable targets for Japa, reading, hearing, and service.</p>
+        </div>
+
+        <div class="landing-step-card">
+          <div class="step-num">03</div>
+          <h3 data-i18n="step3Title">Practice &amp; grow daily</h3>
+          <p data-i18n="step3Desc">Receive Śrīla Prabhupāda’s daily wisdom and watch your steady consistency.</p>
+        </div>
+      </section>
+
+      <footer class="landing-footer">
+        <span data-i18n="landingFooter">Made with devotion for daily remembrance — every sincere step makes Śrīla Prabhupāda happy</span>
+      </footer>
     </div>
   </section>
 
   <!-- First-Time Onboarding Screen (collects Devotee Name & Daily Targets before Dashboard) -->
   <section id="onboardingGate" class="auth-gate" style="display:none;" aria-label="Personalize your Sadhana">
-    <div class="auth-gate-card" style="max-width: 520px; text-align: left;">
-      <div class="auth-gate-mantra" style="text-align:center;">Hare Krishna · Welcome</div>
-      <h1 style="text-align:center; margin-bottom:8px;">Set Up Your Daily Targets</h1>
-      <p class="auth-gate-copy" style="text-align:center; margin-bottom:22px;">Enter your name and comfortable daily goals. You can update these anytime in Settings.</p>
+    <div class="ambient-bg" aria-hidden="true">
+      <span class="ambient-orb orb-1"></span>
+      <span class="ambient-orb orb-2"></span>
+      <span class="ambient-orb orb-3"></span>
+    </div>
+    <div class="auth-gate-card" style="position:relative; z-index:1; max-width: 560px; text-align: left;">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px; flex-wrap:wrap; gap:10px;">
+        <div class="auth-gate-mantra" style="margin:0;" data-i18n="onboardWelcome">Hare Krishna · Welcome</div>
+        <div class="lang-switch compact" role="group" aria-label="Language">
+          <button type="button" class="lang-btn active" data-lang-btn="en">EN</button>
+          <button type="button" class="lang-btn" data-lang-btn="hi">हिन्दी</button>
+          <button type="button" class="lang-btn" data-lang-btn="kn">ಕನ್ನಡ</button>
+        </div>
+      </div>
+      <h1 style="text-align:left; margin-bottom:8px;" data-i18n="onboardTitle">Set Up Your Daily Targets</h1>
+      <p class="auth-gate-copy" style="text-align:center; margin-bottom:22px;" data-i18n="onboardSub">Enter your name and comfortable daily goals. You can update these anytime in Settings.</p>
       <form id="onboardingForm">
         <div class="onboard-field">
-          <label for="onboardName">Your Name (e.g., Devotee or Initiated Name)</label>
+          <label for="onboardName" data-i18n="onboardNameLabel">Your Name</label>
           <input id="onboardName" type="text" required maxlength="80" placeholder="Enter your name" />
         </div>
         <div class="onboard-grid">
           <div class="onboard-field">
-            <label for="onboardJapa">Daily Japa (rounds)</label>
+            <label for="onboardJapa" data-i18n="onboardJapaLabel">Daily Japa (rounds)</label>
             <input id="onboardJapa" type="number" min="1" max="192" value="16" required />
           </div>
           <div class="onboard-field">
-            <label for="onboardReading">Reading Books (minutes)</label>
+            <label for="onboardReading" data-i18n="onboardReadingLabel">Reading Books (minutes)</label>
             <input id="onboardReading" type="number" min="5" max="600" value="30" required />
           </div>
           <div class="onboard-field">
-            <label for="onboardHearing">Hearing Bhāgavatam (min)</label>
+            <label for="onboardHearing" data-i18n="onboardHearingLabel">Hearing Bhāgavatam (min)</label>
             <input id="onboardHearing" type="number" min="5" max="600" value="30" required />
           </div>
           <div class="onboard-field">
-            <label for="onboardDeity">Deity Worship (minutes)</label>
+            <label for="onboardDeity" data-i18n="onboardDeityLabel">Deity Worship (minutes)</label>
             <input id="onboardDeity" type="number" min="5" max="600" value="20" required />
           </div>
           <div class="onboard-field">
-            <label for="onboardService">Service (minutes)</label>
+            <label for="onboardService" data-i18n="onboardServiceLabel">Service (minutes)</label>
             <input id="onboardService" type="number" min="5" max="720" value="60" required />
           </div>
         </div>
         <p id="onboardingError" class="auth-gate-error" style="display:none;"></p>
-        <button id="btnCompleteOnboarding" type="submit" class="save-button" style="width:100%; justify-content:center; margin-top:10px; min-height:50px; font-size:16px;">
+        <button id="btnCompleteOnboarding" type="submit" class="save-button" style="width:100%; justify-content:center; margin-top:10px; min-height:50px; font-size:16px;" data-i18n="onboardSubmit">
           Save &amp; Enter My Sādhana →
         </button>
       </form>
     </div>
   </section>
 
-  <div id="appShell" class="app-shell" style="display:none;">
-    <aside class="sidebar">
-      <div class="brand">
-        <div><div class="brand-name">SĀDHANA</div><div class="brand-sub">DAILY DEVOTIONAL TRACKER</div></div>
+  <div id="appShell" class="app-shell inside-shell" style="display:none;">
+    <div class="ambient-bg" aria-hidden="true">
+      <span class="ambient-orb orb-1"></span>
+      <span class="ambient-orb orb-2"></span>
+      <span class="ambient-orb orb-3"></span>
+    </div>
+    <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
+    <aside id="appSidebar" class="sidebar">
+      <div class="brand" style="gap:8px;">
+        <img src="assets/tilak-logo-gold.png" alt="SADHANA Logo" class="sidebar-tilak" />
+        <div><div class="brand-name">SĀDHANA</div><div class="brand-sub" data-i18n="brandSub">DAILY DEVOTIONAL TRACKER</div></div>
       </div>
-      <div class="side-label">WORKSPACE</div>
+      <div class="side-label" data-i18n="workspaceLabel">WORKSPACE</div>
       <nav class="side-nav" aria-label="Main navigation">
-        <button class="nav-item active" data-view="dashboard"><span class="nav-icon">⌂</span>Dashboard</button>
-        <button class="nav-item" data-view="progress"><span class="nav-icon">◷</span>Progress &amp; Insights</button>
+        <button class="nav-item active" data-view="dashboard"><span class="nav-icon">⌂</span><span data-i18n="navDashboard">Dashboard</span></button>
+        <button class="nav-item" data-view="progress"><span class="nav-icon">◷</span><span data-i18n="navProgress">Progress &amp; Insights</span></button>
       </nav>
       <div class="sidebar-bottom">
         <div class="sidebar-note">
-          <span class="note-mark">✦</span>
-          <p>Small, sincere steps<br>make a steady journey.</p>
+          <svg class="sidebar-note-pin" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+            <path d="M20.5 3.5 28.5 11.5 26 14l-2-1-4.8 4.8.6 3.7-2.2 2.2-4.4-4.4L6 26.5 4.5 25l7.2-7.2-4.4-4.4 2.2-2.2 3.7.6L18 7l-1-2 3.5-1.5Z" fill="currentColor"/>
+          </svg>
+          <p data-i18n="sidebarNote">Plan for the day. Act on the plan.</p>
         </div>
-        <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span>Settings</button>
+        <button class="nav-item" data-view="settings"><span class="nav-icon">⚙</span><span data-i18n="navSettings">Settings</span></button>
         <div class="profile-mini" id="sidebarProfile" style="cursor:pointer;" data-view="settings">
           <div class="avatar" id="sidebarAvatar">D</div>
-          <div><strong id="sidebarName">Devotee</strong><small id="sidebarMode">Local demo</small></div>
+          <div><strong id="sidebarName">Devotee</strong></div>
           <span class="more">···</span>
         </div>
       </div>
@@ -111,11 +170,19 @@
 
     <main class="main-content">
       <header class="topbar">
-        <div class="mobile-brand"><strong>SĀDHANA</strong></div>
-        <div class="breadcrumb">Your devotional journey <span>/</span> <b id="currentSection">Dashboard</b></div>
+        <div style="display:flex; align-items:center; gap:12px;">
+          <button id="menuToggleBtn" class="menu-toggle-btn" type="button" aria-label="Toggle workspace menu">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <div class="mobile-brand"><strong>SĀDHANA</strong></div>
+        </div>
         <div class="top-actions">
+          <div class="lang-switch compact" role="group" aria-label="Language">
+            <button type="button" class="lang-btn active" data-lang-btn="en">EN</button>
+            <button type="button" class="lang-btn" data-lang-btn="hi">हिन्दी</button>
+            <button type="button" class="lang-btn" data-lang-btn="kn">ಕನ್ನಡ</button>
+          </div>
           <span class="date-pill" id="todayDate">Loading...</span>
-          <button class="icon-button" id="syncStatusBtn" title="Google Sheet Sync Status" aria-label="Sync Status">♧</button>
         </div>
       </header>
 
@@ -125,111 +192,137 @@
           <button id="btnQuickSync" class="outline-button" type="button">Sync Google Sheet</button>
         </div>
         <div class="welcome-row">
-          <div><p class="eyebrow">HARE KRISHNA</p><h1 id="welcomeHeading">Your daily <em>sādhana.</em></h1><p class="welcome-copy">A little time in remembrance. A meaningful step each day.</p></div>
-          <div class="streak-card"><span class="streak-icon">✧</span><div><strong id="streakDays">— days</strong><small>Your consistency journey</small></div></div>
+          <div><p class="eyebrow" data-i18n="hareKrishna">HARE KRISHNA</p><h1 id="welcomeHeading" data-i18n="welcomeTitle">Your daily sādhana.</h1></div>
+          <div class="streak-card"><div><strong id="streakDays">— days</strong><small data-i18n="streakLabel">Your consistency journey</small></div></div>
         </div>
 
         <section class="quote-card" aria-label="Daily quotation">
           <div class="quote-image">
-            <img id="prabhupadaPhoto" src="assets/srila-prabhupada.jpg" alt="His Divine Grace A. C. Bhaktivedanta Swami Prabhupāda" class="prabhupada-photo" />
+            <img id="prabhupadaPhoto" src="assets/srila-prabhupada-featured.jpg" alt="His Divine Grace A. C. Bhaktivedanta Swami Prabhupāda" class="prabhupada-photo" />
             <div class="image-caption">His Divine Grace<br><b>A. C. Bhaktivedanta Swami Prabhupāda</b></div>
           </div>
           <div class="quote-content">
             <div class="quote-topline">
-              <span class="quote-kicker">TODAY’S REFLECTION</span>
+              <span class="quote-kicker" data-i18n="todayReflection">TODAY’S REFLECTION</span>
             </div>
             <div class="quote-mark">“</div>
             <blockquote id="dailyQuote">Loading today’s verified quotation...</blockquote>
             <div class="quote-source"><span class="source-rule"></span><span id="quoteSource">Verified primary source</span></div>
-            <p class="quote-note" id="quoteNote">Take a moment to reflect, then carry this remembrance into your practice.</p>
           </div>
         </section>
 
         <div class="section-heading">
-          <div><p class="eyebrow">TODAY’S PRACTICE</p><h2>Record your sādhana</h2><p class="section-copy">Enter what you practised today. You can return and update your entries.</p></div>
+          <div><h2 data-i18n="recordSadhana">Record your sādhana</h2></div>
           <span class="today-chip" id="practiceDate">TODAY</span>
         </div>
 
         <form id="sadhanaForm" class="practice-grid">
           <article class="practice-card">
-            <div class="practice-icon japa">◉</div><div class="practice-title"><h3>Japa</h3><span>Chanting</span></div>
-            <label for="japa">Rounds completed</label>
-            <div class="japa-input-row">
-              <button type="button" class="japa-step-btn" data-japa-step="-1" aria-label="Decrease rounds">−</button>
-              <div class="field-with-unit" style="flex:1;"><input id="japa" type="number" min="0" max="192" placeholder="0"><span>rounds</span></div>
-              <button type="button" class="japa-step-btn" data-japa-step="1" aria-label="Increase rounds">+</button>
+            <img src="assets/icon-japa.png" alt="" class="practice-bg-art" aria-hidden="true" />
+            <div class="practice-glass-body">
+              <div class="practice-title"><h3 data-i18n="japaTitle">Chanting</h3></div>
+              <label for="japa" data-i18n="roundsCompleted">Rounds completed</label>
+              <div class="japa-input-row">
+                <button type="button" class="japa-step-btn" data-japa-step="-1" aria-label="Decrease rounds">−</button>
+                <div class="field-with-unit" style="flex:1;"><input id="japa" type="number" min="0" max="192" placeholder="0"><span data-i18n="unitRounds">rounds</span></div>
+                <button type="button" class="japa-step-btn" data-japa-step="1" aria-label="Increase rounds">+</button>
+              </div>
             </div>
-            <div class="card-foot">Record your chanting today</div>
           </article>
           <article class="practice-card">
-            <div class="practice-icon hearing">♫</div><div class="practice-title"><h3>Hearing</h3><span>Śravaṇam</span></div>
-            <label for="hearing">Time spent</label><div class="field-with-unit"><input id="hearing" type="number" min="0" max="1440" placeholder="0"><span>minutes</span></div>
-            <label for="hearingNote" class="optional-label">Lecture / topic <small>optional</small></label><input id="hearingNote" class="text-input" type="text" placeholder="What did you hear?">
+            <img src="assets/icon-hearing.png" alt="" class="practice-bg-art" aria-hidden="true" />
+            <div class="practice-glass-body">
+              <div class="practice-title"><h3 data-i18n="hearingTitle">Hearing</h3></div>
+              <label for="hearing" data-i18n="timeSpent">Time spent</label>
+              <div class="field-with-unit"><input id="hearing" type="number" min="0" max="1440" placeholder="0"><span data-i18n="unitMinutes">minutes</span></div>
+            </div>
           </article>
           <article class="practice-card">
-            <div class="practice-icon reading">▤</div><div class="practice-title"><h3>Reading</h3><span>Śāstra study</span></div>
-            <label for="reading">Time spent</label><div class="field-with-unit"><input id="reading" type="number" min="0" max="1440" placeholder="0"><span>minutes</span></div>
-            <label for="readingNote" class="optional-label">Book / chapter <small>optional</small></label><input id="readingNote" class="text-input" type="text" placeholder="What did you read?">
+            <img src="assets/icon-reading.png" alt="" class="practice-bg-art" aria-hidden="true" />
+            <div class="practice-glass-body">
+              <div class="practice-title"><h3 data-i18n="readingTitle">Reading</h3></div>
+              <label for="reading" data-i18n="timeSpent">Time spent</label>
+              <div class="field-with-unit"><input id="reading" type="number" min="0" max="1440" placeholder="0"><span data-i18n="unitMinutes">minutes</span></div>
+            </div>
           </article>
           <article class="practice-card">
-            <div class="practice-icon service">✧</div><div class="practice-title"><h3>Service</h3><span>Sevā</span></div>
-            <label for="service">Time spent</label><div class="field-with-unit"><input id="service" type="number" min="0" max="1440" placeholder="0"><span>minutes</span></div>
-            <label for="serviceNote" class="optional-label">Service / details <small>optional</small></label><input id="serviceNote" class="text-input" type="text" placeholder="Describe your service">
+            <img src="assets/icon-service.png" alt="" class="practice-bg-art" aria-hidden="true" />
+            <div class="practice-glass-body">
+              <div class="practice-title"><h3 data-i18n="serviceTitle">Service</h3></div>
+              <label for="service" data-i18n="timeSpent">Time spent</label>
+              <div class="field-with-unit"><input id="service" type="number" min="0" max="1440" placeholder="0"><span data-i18n="unitMinutes">minutes</span></div>
+            </div>
           </article>
-          <article class="practice-card compact-card">
-            <div class="practice-icon arati">☼</div><div class="practice-title"><h3>Ārati</h3><span>Worship</span></div>
-            <label class="check-row"><input id="arati" type="checkbox"><span class="custom-check"></span><span>Participated today</span></label>
+          <article class="practice-card">
+            <img src="assets/icon-arati.png" alt="" class="practice-bg-art" aria-hidden="true" />
+            <div class="practice-glass-body">
+              <div class="practice-title"><h3 data-i18n="aratiTitle">Sankirtan</h3></div>
+              <label for="arati" data-i18n="timeSpent">Time spent</label>
+              <div class="field-with-unit"><input id="arati" type="number" min="0" max="1440" placeholder="0"><span data-i18n="unitMinutes">minutes</span></div>
+            </div>
           </article>
-          <article class="practice-card compact-card">
-            <div class="practice-icon deity">❀</div><div class="practice-title"><h3>Deity worship</h3><span>Arcana</span></div>
-            <label class="check-row"><input id="deity" type="checkbox"><span class="custom-check"></span><span>Completed today</span></label>
+          <article class="practice-card">
+            <img src="assets/icon-deity.png" alt="" class="practice-bg-art" aria-hidden="true" />
+            <div class="practice-glass-body">
+              <div class="practice-title"><h3 data-i18n="deityTitle">Deity Worship</h3></div>
+              <label for="deity" data-i18n="timeSpent">Time spent</label>
+              <div class="field-with-unit"><input id="deity" type="number" min="0" max="1440" placeholder="0"><span data-i18n="unitMinutes">minutes</span></div>
+            </div>
           </article>
           <div class="save-row">
             <div class="save-message" id="saveMessage"></div>
-            <button class="save-button" id="saveSadhanaBtn" type="submit">Save today’s sādhana <span>→</span></button>
+            <button class="save-button" id="saveSadhanaBtn" type="submit" data-i18n="saveSadhanaBtn">Save today’s sādhana →</button>
           </div>
         </form>
 
         <section class="daily-summary">
-          <div><p class="eyebrow">A MOMENT TO NOTICE</p><h2>Today at a glance</h2><p class="section-copy" id="companionText">A simple view of the practices you have recorded.</p></div>
-          <div class="summary-stats"><div><strong id="summaryRounds">0</strong><span>Japa rounds</span></div><div><strong id="summaryMinutes">0</strong><span>Minutes logged</span></div><div><strong id="summaryCompleted">0/6</strong><span>Practices recorded</span></div></div>
+          <div><h2 data-i18n="todayGlance">Today at a glance</h2><p class="section-copy" id="companionText">A simple view of the practices you have recorded.</p></div>
+          <div class="summary-stats"><div><strong id="summaryRounds">0</strong><span data-i18n="japaRounds">Japa rounds</span></div><div><strong id="summaryMinutes">0</strong><span data-i18n="minutesLogged">Minutes logged</span></div><div><strong id="summaryCompleted">0/6</strong><span data-i18n="practicesRecorded">Practices recorded</span></div></div>
         </section>
       </section>
 
       <section class="view" id="progressView">
-        <div class="welcome-row"><div><p class="eyebrow">YOUR JOURNEY</p><h1>Progress &amp; <em>insights.</em></h1><p class="welcome-copy">Notice your patterns and appreciate each sincere effort.</p></div></div>
-        <div class="progress-panels">
-          <article class="panel">
-            <p class="eyebrow">THIS WEEK</p>
-            <h2>Weekly overview</h2>
-            <div class="chart-placeholder">
-              <div class="bars" id="weeklyBars">
-                <i style="height:10%"></i><i style="height:10%"></i><i style="height:10%"></i><i style="height:10%"></i><i style="height:10%"></i><i style="height:10%"></i><i style="height:10%"></i>
+        <div class="welcome-row">
+          <div><p class="eyebrow" data-i18n="yourJourney">YOUR JOURNEY</p><h1 data-i18n="progressHeading">Progress &amp; insights.</h1></div>
+          <div class="lang-switch" role="group" aria-label="Progress timeframe">
+            <button type="button" class="lang-btn active" data-progress-mode="weekly" data-i18n="thisWeek">THIS WEEK</button>
+            <button type="button" class="lang-btn" data-progress-mode="monthly" data-i18n="monthlyView">MONTHLY VIEW</button>
+          </div>
+        </div>
+        <div class="progress-panels single-panel">
+          <article class="panel" id="weeklyPanel">
+            <div style="display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+              <div>
+                <p class="eyebrow" data-i18n="thisWeek">THIS WEEK</p>
+                <h2 data-i18n="weeklyOverview" style="margin:0;">Weekly overview</h2>
               </div>
-              <div class="chart-days" id="weeklyDays"><span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span></div>
+              <span class="muted" id="weeklyTapHint" style="font-size:13px;">Tap any day to view its full sādhana breakdown</span>
             </div>
-            <p class="muted" id="weeklySummaryText">Log your daily sādhana to see your 7-day progress.</p>
+            <div class="weekly-stacked-wrap" id="weeklyStackedChart"></div>
+            <div class="weekly-legend" id="weeklyLegend"></div>
+            <div class="weekly-day-detail" id="weeklySelectedDayCard"></div>
+            <div class="weekly-averages-wrap" id="weeklyAveragesRow"></div>
           </article>
-          <article class="panel">
-            <p class="eyebrow">MONTHLY VIEW</p>
-            <h2>Practice consistency</h2>
-            <div class="month-placeholder">
-              <div class="month-number" id="monthlyDaysCount">—</div>
-              <p>Days with recorded practice</p>
-              <span id="monthlyTotalsText">Monthly insights will appear as you log your sādhana.</span>
+          <article class="panel" id="monthlyPanel" style="display:none;">
+            <p class="eyebrow" data-i18n="monthlyView">MONTHLY VIEW</p>
+            <h2 data-i18n="monthlyReportTitle">Monthly Sādhana Report</h2>
+            <div class="monthly-hero-row">
+              <div class="monthly-stat-tile monthly-hero-tile"><strong id="mDaysLogged">0</strong><span data-i18n="daysLoggedLabel">Days logged</span></div>
+            </div>
+            <div class="monthly-report-grid" id="monthlyReportGrid">
+              <div class="monthly-stat-tile"><strong id="mTotalRounds">0 / day</strong><span data-i18n="avgJapaLabel">Avg Japa rounds</span></div>
+              <div class="monthly-stat-tile"><strong id="mHearingMin">0 min/day</strong><span data-i18n="avgHearingLabel">Hearing average</span></div>
+              <div class="monthly-stat-tile"><strong id="mReadingMin">0 min/day</strong><span data-i18n="avgReadingLabel">Reading average</span></div>
+              <div class="monthly-stat-tile"><strong id="mServiceMin">0 min/day</strong><span data-i18n="avgServiceLabel">Service average</span></div>
+              <div class="monthly-stat-tile"><strong id="mSankirtanMin">0 min/day</strong><span data-i18n="avgSankirtanLabel">Saṅkīrtana average</span></div>
+              <div class="monthly-stat-tile"><strong id="mDeityMin">0 min/day</strong><span data-i18n="avgDeityLabel">Deity Worship average</span></div>
             </div>
           </article>
         </div>
         <article class="panel history-panel">
-          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
-            <div>
-              <p class="eyebrow">YOUR RECORD</p>
-              <h2 style="margin:0;">Recent activity</h2>
-            </div>
-            <div style="display:flex; gap:8px;">
-              <button class="outline-button" id="btnExportCsv" type="button">Export CSV</button>
-              <button class="outline-button" id="btnExportJson" type="button">Export JSON</button>
-            </div>
+          <div style="margin-bottom:10px;">
+            <p class="eyebrow" data-i18n="yourRecord">YOUR RECORD</p>
+            <h2 style="margin:0;" data-i18n="recentActivity">Recent activity</h2>
           </div>
           <div id="recentHistoryContainer">
             <p class="muted">Your saved daily entries will appear here.</p>
@@ -238,43 +331,59 @@
       </section>
 
       <section class="view" id="settingsView">
-        <div class="welcome-row"><div><p class="eyebrow">PERSONAL SPACE</p><h1>Your <em>settings.</em></h1><p class="welcome-copy">Manage your personal Google Sheet, targets, and preferences.</p></div></div>
+        <div class="welcome-row"><div><h1 data-i18n="settingsHeading">Your settings.</h1><p class="welcome-copy" data-i18n="settingsCopy">Manage your account and daily devotional targets.</p></div></div>
         <article class="panel settings-panel" style="margin-bottom:20px;">
-          <h2>Personal Google Sheet Account</h2>
-          <p class="muted" id="accountStatusText">Not signed in. Your entries are currently saved only in this browser.</p>
-          <div id="accountActions" style="display:flex; flex-wrap:wrap; gap:10px; margin-top:12px;">
-            <button class="outline-button" id="btnConnectGoogle" type="button">Connect Google account</button>
-            <a class="outline-button" id="linkPersonalSheet" href="#" target="_blank" rel="noopener noreferrer" style="display:none; text-decoration:none;">Open My Google Sheet ↗</a>
-            <button class="outline-button" id="btnSignOut" type="button" style="display:none; color:#9b2c2c; border-color:#e8b4b4;">Sign out</button>
+          <h2 data-i18n="accountHeading">Account</h2>
+          <p class="muted" id="accountStatusText"></p>
+          <div id="accountActions" style="display:flex; flex-wrap:wrap; gap:12px; margin-top:12px;">
+            <a class="outline-button" id="linkPersonalSheet" href="#" target="_blank" rel="noopener noreferrer" style="display:none; text-decoration:none;" data-i18n="openSheet">Open My Google Sheet ↗</a>
+            <button class="outline-button" id="btnConnectGoogle" type="button" data-i18n="switchGoogle">Switch Google account</button>
+            <button class="outline-button" id="btnSignOut" type="button" style="display:none; color:#9b2c2c; border-color:#e8b4b4;" data-i18n="signOut">Sign out</button>
           </div>
-          <p class="muted" style="font-size:11px; margin-top:12px;">
-            Privacy guarantee: SADHANA uses Google’s least-privilege <code>drive.file</code> scope. Your devotional journal lives exclusively in your own Google Drive.
-          </p>
         </article>
         <article class="panel settings-panel">
-          <h2>Preferences &amp; Daily Targets</h2>
-          <div class="setting-row"><span>Display name</span><input id="prefName" type="text" class="text-input" style="max-width:220px;" placeholder="Devotee" /></div>
-          <div class="setting-row"><span>Daily Japa target (rounds)</span><input id="prefJapaTarget" type="number" min="1" max="192" class="text-input" style="max-width:110px;" value="16" /></div>
-          <div class="setting-row"><span>Reading Śrīla Prabhupāda’s Books (minutes)</span><input id="prefReadingTarget" type="number" min="5" max="600" class="text-input" style="max-width:110px;" value="30" /></div>
-          <div class="setting-row"><span>Hearing Śrīmad-Bhāgavatam (minutes)</span><input id="prefHearingTarget" type="number" min="5" max="600" class="text-input" style="max-width:110px;" value="30" /></div>
-          <div class="setting-row"><span>Deity worship (minutes)</span><input id="prefDeityTarget" type="number" min="5" max="600" class="text-input" style="max-width:110px;" value="20" /></div>
-          <div class="setting-row"><span>Service (minutes)</span><input id="prefServiceTarget" type="number" min="5" max="720" class="text-input" style="max-width:110px;" value="60" /></div>
-          <div class="setting-row"><span>Timezone</span><strong>Asia/Kolkata</strong></div>
-          <div style="margin-top:14px; display:flex; align-items:center; gap:12px;">
-            <button class="outline-button" id="btnSaveSettings" type="button">Save preferences</button>
-            <span class="muted" id="settingsSaveStatus"></span>
+          <h2 style="margin-bottom:18px;" data-i18n="prefTargetsHeading">Preferences &amp; Daily Targets</h2>
+          <div class="onboard-field">
+            <label for="prefName" data-i18n="displayNameLabel">Display name</label>
+            <input id="prefName" type="text" placeholder="Devotee" />
+          </div>
+          <div class="onboard-grid">
+            <div class="onboard-field">
+              <label for="prefJapaTarget" data-i18n="prefJapaLabel">Daily Japa target (rounds)</label>
+              <input id="prefJapaTarget" type="number" min="1" max="192" value="16" />
+            </div>
+            <div class="onboard-field">
+              <label for="prefReadingTarget" data-i18n="prefReadingLabel">Reading Śrīla Prabhupāda’s Books (min)</label>
+              <input id="prefReadingTarget" type="number" min="5" max="600" value="30" />
+            </div>
+            <div class="onboard-field">
+              <label for="prefHearingTarget" data-i18n="prefHearingLabel">Hearing Śrīmad-Bhāgavatam (min)</label>
+              <input id="prefHearingTarget" type="number" min="5" max="600" value="30" />
+            </div>
+            <div class="onboard-field">
+              <label for="prefDeityTarget" data-i18n="prefDeityLabel">Deity worship (minutes)</label>
+              <input id="prefDeityTarget" type="number" min="5" max="600" value="20" />
+            </div>
+            <div class="onboard-field">
+              <label for="prefServiceTarget" data-i18n="prefServiceLabel">Service (minutes)</label>
+              <input id="prefServiceTarget" type="number" min="5" max="720" value="60" />
+            </div>
+          </div>
+          <div style="margin-top:14px; display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
+            <button class="save-button" id="btnSaveSettings" type="button" data-i18n="savePrefsBtn">Save Preferences &amp; Targets</button>
+            <span class="save-message success" id="settingsSaveStatus"></span>
           </div>
         </article>
       </section>
 
-      <footer class="footer">Made for a steady devotional journey <span>✦</span></footer>
+      <footer class="footer" data-i18n="footerText">Made with devotion for daily remembrance — every sincere step makes Śrīla Prabhupāda happy</footer>
     </main>
+    <nav class="mobile-nav" aria-label="Mobile navigation">
+      <button class="active" data-view="dashboard"><span>⌂</span><small data-i18n="navHome">Home</small></button>
+      <button data-view="progress"><span>◷</span><small data-i18n="navProgressShort">Progress</small></button>
+      <button data-view="settings"><span>⚙</span><small data-i18n="navSettings">Settings</small></button>
+    </nav>
   </div>
-  <nav class="mobile-nav" aria-label="Mobile navigation">
-    <button class="active" data-view="dashboard"><span>⌂</span>Home</button>
-    <button data-view="progress"><span>◷</span>Progress</button>
-    <button data-view="settings"><span>⚙</span>Settings</button>
-  </nav>
   <script type="module" src="js/app.js"></script>
 </body>
 </html>

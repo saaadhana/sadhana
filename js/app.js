@@ -20,6 +20,7 @@ import { getISTDateKey, getMonthKey } from './timezone.js';
 import { calculateStreak, computeWeeklyAnalytics, computeMonthlyAnalytics } from './analytics.js';
 import { generateCompanionFeedback } from './companion.js';
 import { exportSadhanaCsv, exportSadhanaJson } from './export.js';
+import { getSavedLanguage, setSavedLanguage, applyLanguage } from './i18n.js';
 
 const LOCAL_PREFIX = 'sadhana-local-v1-';
 
@@ -100,18 +101,24 @@ function updateDateLabels() {
 }
 
 function getFormValues() {
+  const aratiMin = Number(el('arati').value) || 0;
+  const deityMin = Number(el('deity').value) || 0;
   return {
     dateIst: getISTDateKey(),
     japaRounds: Number(el('japa').value) || 0,
     japaTarget: state.profile.japaTarget || 16,
     hearingMin: Number(el('hearing').value) || 0,
-    hearingSubject: el('hearingNote').value.trim(),
+    hearingSubject: el('hearingNote')?.value.trim() || '',
     readingMin: Number(el('reading').value) || 0,
-    readingBook: el('readingNote').value.trim(),
+    readingBook: el('readingNote')?.value.trim() || '',
     serviceMin: Number(el('service').value) || 0,
-    serviceType: el('serviceNote').value.trim(),
-    aratiAttended: Boolean(el('arati').checked),
-    deityCompleted: Boolean(el('deity').checked),
+    serviceType: el('serviceNote')?.value.trim() || '',
+    aratiMin,
+    aratiAttended: aratiMin > 0,
+    aratiNotes: aratiMin > 0 ? `${aratiMin} min` : '',
+    deityMin,
+    deityCompleted: deityMin > 0,
+    deityNotes: deityMin > 0 ? `${deityMin} min` : '',
   };
 }
 
@@ -119,34 +126,74 @@ function setFormValues(entry) {
   if (!entry) return;
   el('japa').value = entry.japaRounds || '';
   el('hearing').value = entry.hearingMin || '';
-  el('hearingNote').value = entry.hearingSubject || '';
+  if (el('hearingNote')) el('hearingNote').value = entry.hearingSubject || '';
   el('reading').value = entry.readingMin || '';
-  el('readingNote').value = entry.readingBook || '';
+  if (el('readingNote')) el('readingNote').value = entry.readingBook || '';
   el('service').value = entry.serviceMin || '';
-  el('serviceNote').value = entry.serviceType || '';
-  el('arati').checked = Boolean(entry.aratiAttended);
-  el('deity').checked = Boolean(entry.deityCompleted);
+  if (el('serviceNote')) el('serviceNote').value = entry.serviceType || '';
+  const parsedArati = entry.aratiMin ?? (parseInt(entry.aratiNotes, 10) || '');
+  const parsedDeity = entry.deityMin ?? (parseInt(entry.deityNotes, 10) || '');
+  el('arati').value = parsedArati;
+  el('deity').value = parsedDeity;
   updateLiveSummary();
 }
 
 function updateLiveSummary() {
   const v = getFormValues();
-  const minutes = v.hearingMin + v.readingMin + v.serviceMin;
+  const minutes = v.hearingMin + v.readingMin + v.serviceMin + v.aratiMin + v.deityMin;
   const completed = [
     v.japaRounds > 0,
     v.hearingMin > 0,
     v.readingMin > 0,
     v.serviceMin > 0,
-    v.aratiAttended,
-    v.deityCompleted,
+    v.aratiMin > 0,
+    v.deityMin > 0,
   ].filter(Boolean).length;
 
   el('summaryRounds').textContent = v.japaRounds;
   el('summaryMinutes').textContent = minutes;
   el('summaryCompleted').textContent = `${completed}/6`;
 
-  const fb = generateCompanionFeedback(v, state.entries, state.profile);
+  const fb = generateCompanionFeedback(v, state.entries, state.profile, getSavedLanguage());
   el('companionText').textContent = fb.message;
+}
+
+function formatAvgDuration(min) {
+  const m = Math.round(Number(min) || 0);
+  if (m < 60) return `${m} min/day`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem ? `${h}h ${rem}m/day` : `${h}h/day`;
+}
+
+function formatDayDuration(min) {
+  const m = Math.round(Number(min) || 0);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  const rem = m % 60;
+  return rem ? `${h}h ${rem}m` : `${h}h`;
+}
+
+let selectedWeeklyDateIst = null;
+
+function renderSelectedWeeklyDay(days, dateIst) {
+  const detailEl = el('weeklySelectedDayCard');
+  if (!detailEl || !days.length) return;
+  const day = days.find((d) => d.dateIst === dateIst) || days[days.length - 1];
+  selectedWeeklyDateIst = day.dateIst;
+  detailEl.innerHTML = `
+    <div class="weekly-detail-head">
+      <strong>${day.label} · ${day.dateIst}</strong>
+    </div>
+    <div class="weekly-detail-grid">
+      <div class="weekly-detail-tile"><strong>${day.japaRounds} rounds</strong><span>Chanting</span></div>
+      <div class="weekly-detail-tile"><strong>${formatDayDuration(day.hearingMin)}</strong><span>Hearing</span></div>
+      <div class="weekly-detail-tile"><strong>${formatDayDuration(day.readingMin)}</strong><span>Reading</span></div>
+      <div class="weekly-detail-tile"><strong>${formatDayDuration(day.serviceMin)}</strong><span>Service</span></div>
+      <div class="weekly-detail-tile"><strong>${formatDayDuration(day.aratiMin)}</strong><span>Saṅkīrtana</span></div>
+      <div class="weekly-detail-tile"><strong>${formatDayDuration(day.deityMin)}</strong><span>Deity Worship</span></div>
+    </div>
+  `;
 }
 
 function renderProgressAndAccount() {
@@ -154,40 +201,117 @@ function renderProgressAndAccount() {
   const streak = calculateStreak(state.entries, todayIst);
   el('streakDays').textContent = `${streak} ${streak === 1 ? 'day' : 'days'}`;
 
-  // Weekly bars
+  // Screen-time-style interactive 7-day stacked weekly overview
   const weekly = computeWeeklyAnalytics(state.entries, state.profile, todayIst);
-  const barsEl = el('weeklyBars');
-  const daysEl = el('weeklyDays');
-  if (barsEl && daysEl) {
-    barsEl.innerHTML = weekly.days
-      .map((d) => `<i style="height:${Math.max(8, d.scorePct)}%" title="${d.dateIst}: ${d.japaRounds} rounds (${d.scorePct}%)"></i>`)
+  const stackedEl = el('weeklyStackedChart');
+  const legendEl = el('weeklyLegend');
+  const avgEl = el('weeklyAveragesRow');
+
+  const activities = [
+    { key: 'japa', label: 'Chanting', color: '#14594f', getMin: (d) => d.japaRounds * 7 },
+    { key: 'hearing', label: 'Hearing', color: '#5d8f7b', getMin: (d) => d.hearingMin },
+    { key: 'reading', label: 'Reading', color: '#c58b35', getMin: (d) => d.readingMin },
+    { key: 'service', label: 'Service', color: '#7b4b5a', getMin: (d) => d.serviceMin },
+    { key: 'sankirtan', label: 'Saṅkīrtana', color: '#d97742', getMin: (d) => d.aratiMin },
+    { key: 'deity', label: 'Deity Worship', color: '#4a6fa5', getMin: (d) => d.deityMin },
+  ];
+
+  if (stackedEl) {
+    const activeDate = selectedWeeklyDateIst && weekly.days.some((d) => d.dateIst === selectedWeeklyDateIst)
+      ? selectedWeeklyDateIst
+      : (weekly.days.some((d) => d.dateIst === todayIst) ? todayIst : weekly.days[0]?.dateIst);
+
+    const maxTotalMin = Math.max(
+      60,
+      ...weekly.days.map((d) => activities.reduce((sum, a) => sum + a.getMin(d), 0))
+    );
+
+    stackedEl.innerHTML = weekly.days
+      .map((d) => {
+        const totalMin = activities.reduce((sum, a) => sum + a.getMin(d), 0);
+        const segs = activities
+          .map((a) => {
+            const val = a.getMin(d);
+            if (!val) return '';
+            const pct = Math.max(4, Math.round((val / maxTotalMin) * 100));
+            return `<span class="weekly-seg" style="height:${pct}%;background:${a.color};" title="${a.label}: ${a.key === 'japa' ? d.japaRounds + ' rounds' : val + ' min'}"></span>`;
+          })
+          .join('');
+        const isActive = d.dateIst === activeDate;
+        return `
+          <button type="button" class="weekly-day-col${isActive ? ' active' : ''}" data-week-date="${d.dateIst}">
+            <div class="weekly-bar-track">${segs}</div>
+            <span class="weekly-day-label">${d.label}</span>
+          </button>
+        `;
+      })
       .join('');
-    daysEl.innerHTML = weekly.days.map((d) => `<span>${d.label.charAt(0)}</span>`).join('');
+
+    stackedEl.querySelectorAll('[data-week-date]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const picked = btn.getAttribute('data-week-date');
+        stackedEl.querySelectorAll('.weekly-day-col').forEach((c) => c.classList.remove('active'));
+        btn.classList.add('active');
+        renderSelectedWeeklyDay(weekly.days, picked);
+      });
+    });
+
+    renderSelectedWeeklyDay(weekly.days, activeDate);
   }
-  el('weeklySummaryText').textContent = `${weekly.totalRounds} Japa rounds · ${weekly.totalReadingMin + weekly.totalHearingMin} min hearing & reading · ${weekly.activeDays}/7 active days`;
 
-  // Monthly view
+  if (legendEl) {
+    legendEl.innerHTML = activities
+      .map((a) => `<span class="weekly-legend-item"><i class="weekly-legend-dot" style="background:${a.color};"></i>${a.label}</span>`)
+      .join('');
+  }
+
+  if (avgEl) {
+    const wDays = Math.max(1, weekly.activeDays || 7);
+    avgEl.innerHTML = `
+      <span><b>Weekly Averages:</b></span>
+      <span>Chanting: <b>${(weekly.totalRounds / wDays).toFixed(1)}/day</b></span>
+      <span>Hearing: <b>${formatAvgDuration(weekly.totalHearingMin / wDays)}</b></span>
+      <span>Reading: <b>${formatAvgDuration(weekly.totalReadingMin / wDays)}</b></span>
+      <span>Service: <b>${formatAvgDuration(weekly.totalServiceMin / wDays)}</b></span>
+      <span>Saṅkīrtana: <b>${formatAvgDuration(weekly.totalAratiMin / wDays)}</b></span>
+      <span>Deity Worship: <b>${formatAvgDuration(weekly.totalDeityMin / wDays)}</b></span>
+    `;
+  }
+
+  // Monthly Sādhana Report (days logged + daily averages across all 6 practices)
   const monthly = computeMonthlyAnalytics(state.entries, state.profile, getMonthKey(todayIst));
-  el('monthlyDaysCount').textContent = monthly.totalDaysLogged;
-  el('monthlyTotalsText').textContent = `${monthly.totalRounds} total rounds · Avg ${monthly.avgRounds}/day · ${monthly.aratiDays} Ārati days`;
+  const days = Math.max(1, monthly.totalDaysLogged);
+  const avgHear = monthly.totalDaysLogged ? monthly.totalHearingMin / days : 0;
+  const avgRead = monthly.totalDaysLogged ? monthly.totalReadingMin / days : 0;
+  const avgServ = monthly.totalDaysLogged ? monthly.totalServiceMin / days : 0;
+  const avgSankirtan = monthly.totalDaysLogged ? monthly.totalAratiMin / days : 0;
+  const avgDeity = monthly.totalDaysLogged ? monthly.totalDeityMin / days : 0;
+  if (el('mDaysLogged')) el('mDaysLogged').textContent = monthly.totalDaysLogged;
+  if (el('mTotalRounds')) el('mTotalRounds').textContent = `${monthly.avgRounds} / day`;
+  if (el('mHearingMin')) el('mHearingMin').textContent = formatAvgDuration(avgHear);
+  if (el('mReadingMin')) el('mReadingMin').textContent = formatAvgDuration(avgRead);
+  if (el('mServiceMin')) el('mServiceMin').textContent = formatAvgDuration(avgServ);
+  if (el('mSankirtanMin')) el('mSankirtanMin').textContent = formatAvgDuration(avgSankirtan);
+  if (el('mDeityMin')) el('mDeityMin').textContent = formatAvgDuration(avgDeity);
 
-  // Recent activity
+  // Recent activity (last 7 days / 1 week only)
   const histEl = el('recentHistoryContainer');
   if (state.entries.length === 0) {
     histEl.innerHTML = '<p class="muted">No saved daily entries yet. Record today’s sādhana on the Dashboard.</p>';
   } else {
-    const recent = [...state.entries].slice(-10).reverse();
+    const recent = [...state.entries].slice(-7).reverse();
     histEl.innerHTML = `
       <div style="overflow-x:auto;">
         <table style="width:100%; border-collapse:collapse; font-size:12px;">
           <thead>
             <tr style="border-bottom:1px solid #e9e4d9; text-align:left; color:#77847d;">
               <th style="padding:8px 6px;">Date (IST)</th>
-              <th style="padding:8px 6px;">Japa</th>
+              <th style="padding:8px 6px;">Chanting</th>
               <th style="padding:8px 6px;">Hearing</th>
               <th style="padding:8px 6px;">Reading</th>
               <th style="padding:8px 6px;">Service</th>
-              <th style="padding:8px 6px;">Score</th>
+              <th style="padding:8px 6px;">Saṅkīrtana</th>
+              <th style="padding:8px 6px;">Deity</th>
             </tr>
           </thead>
           <tbody>
@@ -200,7 +324,8 @@ function renderProgressAndAccount() {
                 <td style="padding:8px 6px;">${e.hearingMin} min</td>
                 <td style="padding:8px 6px;">${e.readingMin} min</td>
                 <td style="padding:8px 6px;">${e.serviceMin} min</td>
-                <td style="padding:8px 6px; font-weight:600; color:#14594f;">${e.dailyScorePct || 0}%</td>
+                <td style="padding:8px 6px;">${e.aratiMin || 0} min</td>
+                <td style="padding:8px 6px;">${e.deityMin || 0} min</td>
               </tr>`
               )
               .join('')}
@@ -221,21 +346,38 @@ function renderProgressAndAccount() {
   el('prefServiceTarget').value = state.profile.serviceTargetMin || 60;
 
   if (state.session && !state.session.isDemo && state.session.spreadsheetId) {
-    el('sidebarMode').textContent = 'Synced';
-    el('accountStatusText').textContent = `Signed in as ${state.session.user.email}. Your journal is saved in your own Google Drive.`;
+    el('accountStatusText').textContent = state.session.user.email;
     const link = el('linkPersonalSheet');
     link.href = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(state.session.spreadsheetId)}/edit`;
     link.style.display = 'inline-block';
     el('btnSignOut').style.display = 'inline-block';
     el('btnConnectGoogle').textContent = 'Switch Google account';
-    el('saveMessage').textContent = 'Synced with your personal Google Sheet.';
+    el('saveMessage').textContent = '';
   } else {
-    el('sidebarMode').textContent = 'This device';
-    el('accountStatusText').textContent = 'Not signed in. Entries are saved on this device until you connect your Google account.';
+    el('accountStatusText').textContent = '';
     el('linkPersonalSheet').style.display = 'none';
     el('btnSignOut').style.display = 'none';
     el('btnConnectGoogle').textContent = 'Sign in with Google';
   }
+}
+
+let cachedDailyQuote = null;
+
+function renderLocalizedQuote() {
+  if (!cachedDailyQuote) return;
+  const lang = getSavedLanguage();
+  el('dailyQuote').textContent =
+    lang === 'hi'
+      ? cachedDailyQuote.quote_hi || cachedDailyQuote.quote
+      : lang === 'kn'
+        ? cachedDailyQuote.quote_kn || cachedDailyQuote.quote
+        : cachedDailyQuote.quote;
+  el('quoteSource').textContent =
+    lang === 'hi'
+      ? cachedDailyQuote.source_hi || cachedDailyQuote.source
+      : lang === 'kn'
+        ? cachedDailyQuote.source_kn || cachedDailyQuote.source
+        : cachedDailyQuote.source;
 }
 
 async function loadDailyQuote() {
@@ -243,13 +385,12 @@ async function loadDailyQuote() {
   if (photoEl) {
     photoEl.src = selectDailyPrabhupadaPhoto();
   }
-  const q = await fetchPublishedDailyQuote();
-  el('dailyQuote').textContent = q.quote;
-  el('quoteSource').textContent = q.source;
+  cachedDailyQuote = await fetchPublishedDailyQuote();
+  renderLocalizedQuote();
   const typeEl = el('quoteType');
   if (typeEl) {
-    typeEl.textContent = q.category.toUpperCase();
-    typeEl.dataset.category = q.category.toLowerCase();
+    typeEl.textContent = cachedDailyQuote.category.toUpperCase();
+    typeEl.dataset.category = cachedDailyQuote.category.toLowerCase();
   }
 }
 
@@ -304,11 +445,26 @@ function bindEvents() {
   };
   const sectionName = el('currentSection');
 
+  el('menuToggleBtn')?.addEventListener('click', () => {
+    if (window.innerWidth <= 700) {
+      el('appSidebar')?.classList.toggle('mobile-open');
+      el('sidebarBackdrop')?.classList.toggle('open');
+    } else {
+      el('appShell')?.classList.toggle('sidebar-collapsed');
+    }
+  });
+  el('sidebarBackdrop')?.addEventListener('click', () => {
+    el('appSidebar')?.classList.remove('mobile-open');
+    el('sidebarBackdrop')?.classList.remove('open');
+  });
+
   navButtons.forEach((btn) =>
     btn.addEventListener('click', () => {
       const target = btn.dataset.view;
       Object.entries(views).forEach(([name, node]) => node.classList.toggle('active-view', name === target));
       document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === target));
+      el('appSidebar')?.classList.remove('mobile-open');
+      el('sidebarBackdrop')?.classList.remove('open');
       if (sectionName) {
         sectionName.textContent = target === 'progress' ? 'Progress & Insights' : target[0].toUpperCase() + target.slice(1);
       }
@@ -316,8 +472,8 @@ function bindEvents() {
     })
   );
 
-  ['japa', 'hearing', 'hearingNote', 'reading', 'readingNote', 'service', 'serviceNote', 'arati', 'deity'].forEach((id) =>
-    el(id).addEventListener('input', updateLiveSummary)
+  ['japa', 'hearing', 'reading', 'service', 'arati', 'deity'].forEach((id) =>
+    el(id)?.addEventListener('input', updateLiveSummary)
   );
 
   document.querySelectorAll('[data-japa-step]').forEach((btn) =>
@@ -378,6 +534,24 @@ function bindEvents() {
       btn.disabled = false;
     }
   });
+
+  document.querySelectorAll('[data-progress-mode]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const mode = btn.dataset.progressMode;
+      document.querySelectorAll('[data-progress-mode]').forEach((b) => b.classList.toggle('active', b.dataset.progressMode === mode));
+      if (el('weeklyPanel')) el('weeklyPanel').style.display = mode === 'weekly' ? 'block' : 'none';
+      if (el('monthlyPanel')) el('monthlyPanel').style.display = mode === 'monthly' ? 'block' : 'none';
+    })
+  );
+
+  document.querySelectorAll('[data-lang-btn]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const lang = setSavedLanguage(btn.dataset.langBtn);
+      applyLanguage(lang);
+      renderLocalizedQuote();
+      updateLiveSummary();
+    })
+  );
 
   el('btnConnectGoogle').addEventListener('click', connectGoogleAccount);
   el('btnGateSignIn')?.addEventListener('click', async () => {
@@ -467,17 +641,47 @@ function bindEvents() {
     renderProgressAndAccount();
   });
 
-  el('btnExportCsv').addEventListener('click', () => exportSadhanaCsv(state.entries, `sadhana-${getISTDateKey()}.csv`));
-  el('btnExportJson').addEventListener('click', () => exportSadhanaJson(state.entries, state.profile, `sadhana-${getISTDateKey()}.json`));
+  el('btnExportCsv')?.addEventListener('click', () => exportSadhanaCsv(state.entries, `sadhana-${getISTDateKey()}.csv`));
+  el('btnExportJson')?.addEventListener('click', () => exportSadhanaJson(state.entries, state.profile, `sadhana-${getISTDateKey()}.json`));
 }
 
 async function init() {
+  applyLanguage(getSavedLanguage());
   updateDateLabels();
   bindEvents();
   await loadDailyQuote();
 
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('reset') === '1') {
+    localStorage.removeItem('sadhana-local-v1-entries');
+    localStorage.removeItem('sadhana-local-v1-profile');
+  }
+  const previewMode = params.get('preview');
   const saved = loadSavedSession();
-  if (saved && !saved.isDemo && saved.spreadsheetId) {
+  if (previewMode === 'onboarding') {
+    el('authGate').style.display = 'none';
+    el('appShell').style.display = 'none';
+    el('onboardingGate').style.display = 'flex';
+  } else if (previewMode === '1' || previewMode === 'settings') {
+    state.profile = loadLocalProfile();
+    state.entries = loadLocalEntries();
+    if (previewMode === 'settings') {
+      state.session = {
+        isDemo: false,
+        user: { sub: 'preview', email: 'devotee@gmail.com', name: state.profile.displayName || 'Devotee' },
+        spreadsheetId: '1NkGwRreP2m45fagQK2o8D9JZr3dmNjXm8sdY02aMKvM',
+        onboarded: true,
+      };
+    }
+    el('authGate').style.display = 'none';
+    el('onboardingGate').style.display = 'none';
+    el('appShell').style.display = 'flex';
+    if (previewMode === 'settings') {
+      document.querySelectorAll('.view').forEach((v) => v.classList.remove('active-view'));
+      el('settingsView')?.classList.add('active-view');
+      document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === 'settings'));
+    }
+  } else if (saved && !saved.isDemo && saved.spreadsheetId) {
     state.session = saved;
     el('authGate').style.display = 'none';
     el('appShell').style.display = 'flex';

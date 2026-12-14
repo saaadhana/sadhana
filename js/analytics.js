@@ -21,11 +21,19 @@ export function calculateStreak(entries, todayIst = getISTDateKey()) {
   return streak;
 }
 
+function getWeekDateKeysMonToSun(dateIst) {
+  const [y, m, d] = dateIst.split('-').map(Number);
+  const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
+  const mondayOffset = dow === 0 ? -6 : 1 - dow;
+  const monday = shiftDateKey(dateIst, mondayOffset);
+  return Array.from({ length: 7 }, (_, i) => shiftDateKey(monday, i));
+}
+
 /**
- * Computes 7-day weekly analytics ending on `endDateIst`.
+ * Computes Monday–Sunday weekly analytics for the week containing `endDateIst`.
  */
 export function computeWeeklyAnalytics(entries, profile, endDateIst = getISTDateKey()) {
-  const keys = getRecentDateKeys(endDateIst, 7);
+  const keys = getWeekDateKeysMonToSun(endDateIst);
   const byDate = new Map((entries || []).map((e) => [e.dateIst, e]));
 
   const days = keys.map((dateIst) => {
@@ -37,7 +45,9 @@ export function computeWeeklyAnalytics(entries, profile, endDateIst = getISTDate
       readingMin: e?.readingMin || 0,
       hearingMin: e?.hearingMin || 0,
       serviceMin: e?.serviceMin || 0,
-      worshipDone: Boolean(e?.aratiAttended || e?.deityCompleted),
+      aratiMin: e?.aratiMin || 0,
+      deityMin: e?.deityMin || 0,
+      worshipDone: Boolean(e?.aratiAttended || e?.deityCompleted || e?.aratiMin > 0 || e?.deityMin > 0),
       scorePct: e?.dailyScorePct || 0,
     };
   });
@@ -46,8 +56,12 @@ export function computeWeeklyAnalytics(entries, profile, endDateIst = getISTDate
   const totalReadingMin = days.reduce((s, d) => s + d.readingMin, 0);
   const totalHearingMin = days.reduce((s, d) => s + d.hearingMin, 0);
   const totalServiceMin = days.reduce((s, d) => s + d.serviceMin, 0);
+  const totalAratiMin = days.reduce((s, d) => s + d.aratiMin, 0);
+  const totalDeityMin = days.reduce((s, d) => s + d.deityMin, 0);
   const worshipDays = days.filter((d) => d.worshipDone).length;
-  const activeDays = days.filter((d) => d.japaRounds > 0 || d.readingMin > 0 || d.hearingMin > 0).length;
+  const activeDays = days.filter(
+    (d) => d.japaRounds > 0 || d.readingMin > 0 || d.hearingMin > 0 || d.serviceMin > 0 || d.aratiMin > 0 || d.deityMin > 0
+  ).length;
   const avgScore = Math.round(days.reduce((s, d) => s + d.scorePct, 0) / 7);
   const targetRoundsWeek = (profile?.japaTarget || 16) * 7;
 
@@ -58,6 +72,8 @@ export function computeWeeklyAnalytics(entries, profile, endDateIst = getISTDate
     totalReadingMin,
     totalHearingMin,
     totalServiceMin,
+    totalAratiMin,
+    totalDeityMin,
     worshipDays,
     activeDays,
     avgScore,
@@ -74,8 +90,10 @@ export function computeMonthlyAnalytics(entries, profile, monthKey = getMonthKey
   const totalReadingMin = monthEntries.reduce((s, e) => s + (e.readingMin || 0), 0);
   const totalHearingMin = monthEntries.reduce((s, e) => s + (e.hearingMin || 0), 0);
   const totalServiceMin = monthEntries.reduce((s, e) => s + (e.serviceMin || 0), 0);
-  const aratiDays = monthEntries.filter((e) => e.aratiAttended).length;
-  const deityDays = monthEntries.filter((e) => e.deityCompleted).length;
+  const totalAratiMin = monthEntries.reduce((s, e) => s + (e.aratiMin || 0), 0);
+  const totalDeityMin = monthEntries.reduce((s, e) => s + (e.deityMin || 0), 0);
+  const aratiDays = monthEntries.filter((e) => e.aratiAttended || e.aratiMin > 0).length;
+  const deityDays = monthEntries.filter((e) => e.deityCompleted || e.deityMin > 0).length;
   const avgRounds = totalDaysLogged ? (totalRounds / totalDaysLogged).toFixed(1) : '0.0';
   const avgScore = totalDaysLogged
     ? Math.round(monthEntries.reduce((s, e) => s + (e.dailyScorePct || 0), 0) / totalDaysLogged)
@@ -96,6 +114,8 @@ export function computeMonthlyAnalytics(entries, profile, monthKey = getMonthKey
     totalReadingMin,
     totalHearingMin,
     totalServiceMin,
+    totalAratiMin,
+    totalDeityMin,
     aratiDays,
     deityDays,
     avgScore,

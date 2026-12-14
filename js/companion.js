@@ -9,7 +9,7 @@
  * - Never claims to be Srila Prabhupada or fabricates scriptural references.
  */
 
-export function generateCompanionFeedback(todayEntry, recentEntries, profile) {
+export function generateCompanionFeedback(todayEntry, recentEntries, profile, lang = 'en') {
   const japaTarget = profile?.japaTarget ?? 16;
   const readingTarget = profile?.readingTargetMin ?? 30;
   const hearingTarget = profile?.hearingTargetMin ?? 30;
@@ -18,6 +18,36 @@ export function generateCompanionFeedback(todayEntry, recentEntries, profile) {
   const reading = todayEntry?.readingMin ?? 0;
   const hearing = todayEntry?.hearingMin ?? 0;
   const service = todayEntry?.serviceMin ?? 0;
+
+  if (lang === 'hi') {
+    const msg =
+      rounds >= japaTarget
+        ? `अद्भुत नियमितता — आपने आज अपनी ${japaTarget} मालाएँ पूर्ण की हैं। आपका जप निरंतर एकाग्र होता रहे।`
+        : rounds > 0
+          ? `निष्ठापूर्वक किया गया हर जप अमूल्य है (${rounds}/${japaTarget} पूर्ण)। ${Math.min(2, japaTarget - rounds)} और मालाओं के लिए कुछ शांत मिनट निकालें।`
+          : 'एक या दो शांत मालाओं से शुरुआत करना पूरे दिन को आध्यात्मिक शांति प्रदान करता है।';
+    return {
+      headline: rounds >= japaTarget ? 'स्थिर और आनंदमय साधना' : 'हर निष्ठावान कदम महत्वपूर्ण है',
+      message: msg,
+      nextStep: '',
+      referenceNote: '',
+    };
+  }
+
+  if (lang === 'kn') {
+    const msg =
+      rounds >= japaTarget
+        ? `ಅದ್ಭುತ ನಿರಂತರತೆ — ನೀವು ಇಂದು ನಿಮ್ಮ ${japaTarget} ಸುತ್ತುಗಳನ್ನು ಪೂರ್ಣಗೊಳಿಸಿದ್ದೀರಿ. ನಿಮ್ಮ ಜಪವು ಮತ್ತಷ್ಟು ಏಕಾಗ್ರವಾಗಲಿ.`
+        : rounds > 0
+          ? `ಶ್ರದ್ಧೆಯಿಂದ ಜಪಿಸಿದ ಪ್ರತಿಯೊಂದು ಸುತ್ತೂ ಅಮೂಲ್ಯವಾದುದು (${rounds}/${japaTarget} ಪೂರ್ಣ). ಇನ್ನೂ ${Math.min(2, japaTarget - rounds)} ಸುತ್ತುಗಳಿಗೆ ಕೆಲವು ನಿಮಿಷಗಳನ್ನು ಮೀಸಲಿಡಿ.`
+          : 'ಒಂದು ಅಥವಾ ಎರಡು ಶಾಂತ ಸುತ್ತುಗಳಿಂದ ಪ್ರಾರಂಭಿಸುವುದು ಇಡೀ ದಿನಕ್ಕೆ ಆಧ್ಯಾತ್ಮಿಕ ಶಾಂತಿಯನ್ನು ನೀಡುತ್ತದೆ.';
+    return {
+      headline: rounds >= japaTarget ? 'ಸ್ಥಿರ ಮತ್ತು ಆನಂದಮಯ ಸಾಧನೆ' : 'ಪ್ರತಿಯೊಂದು ಪ್ರಾಮಾಣಿಕ ಹೆಜ್ಜೆಯೂ ಮುಖ್ಯ',
+      message: msg,
+      nextStep: '',
+      referenceNote: '',
+    };
+  }
 
   const insights = [];
 

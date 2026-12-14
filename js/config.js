@@ -14,7 +14,7 @@ export const CONFIG = {
     'https://www.googleapis.com/auth/drive.file',
   ].join(' '),
   PERSONAL_SHEET_TITLE: 'SADHANA - My Devotional Journal',
-  WISDOM_GAS_URL: 'https://script.google.com/macros/s/AKfycbyHM9KPvgGi_7wnxvgvcIHeaQ0Ai8mjWql-dquw19wXywVRI00EdXYH04PhrhWQTMmAhQ/exec',
-  ADMIN_EMAILS: ['lokanka503@gmail.com'],
-  PRABHUPADA_PORTRAIT_URL: 'assets/srila-prabhupada.jpg',
+  WISDOM_GAS_URL: 'https://script.google.com/macros/s/AKfycbwuxbVV97OOIyGYDQHWhziKPiGZCe2RKftI59Ts60e9Sm_-WFfjgIxe5HmKeNbcKmojDw/exec',
+  ADMIN_EMAILS: ['lokanka503@gmail.com', 'sanjeevkrishnan2002@gmail.com'],
+  PRABHUPADA_PORTRAIT_URL: 'assets/srila-prabhupada-featured.jpg',
 };

@@ -3,12 +3,7 @@ import { getISTDateKey } from './timezone.js';
 import { VERIFIED_WISDOM_LIBRARY } from './wisdom.js';
 
 const PRABHUPADA_DAILY_PHOTOS = [
-  'assets/srila-prabhupada.jpg',
-  'assets/prabhupada-2.jpg',
-  'assets/prabhupada-3.jpg',
-  'assets/prabhupada-4.jpg',
-  'assets/prabhupada-5.jpg',
-  'assets/prabhupada-6.jpg',
+  'assets/srila-prabhupada-featured.jpg',
 ];
 
 export function selectDailyPrabhupadaPhoto(dateIst = getISTDateKey()) {
@@ -31,9 +26,14 @@ export async function fetchPublishedDailyQuote() {
       if (res.ok) {
         const data = await res.json();
         if (data && data.quote && data.verified === true) {
+          const match = VERIFIED_WISDOM_LIBRARY.find((q) => q.source === data.source || q.quote === data.quote);
           return {
             quote: data.quote,
+            quote_hi: data.quote_hi || match?.quote_hi || data.quote,
+            quote_kn: data.quote_kn || match?.quote_kn || data.quote,
             source: data.source,
+            source_hi: data.source_hi || match?.source_hi || data.source,
+            source_kn: data.source_kn || match?.source_kn || data.source,
             category: data.category === 'Strong' ? 'Strong' : 'Encouraging',
             author: data.author || 'His Divine Grace A. C. Bhaktivedanta Swami Prabhupāda',
             dateIst: data.dateIst || todayIst,
@@ -55,7 +55,11 @@ export async function fetchPublishedDailyQuote() {
 
   return {
     quote: chosen.quote,
+    quote_hi: chosen.quote_hi || chosen.quote,
+    quote_kn: chosen.quote_kn || chosen.quote,
     source: chosen.source,
+    source_hi: chosen.source_hi || chosen.source,
+    source_kn: chosen.source_kn || chosen.source,
     category,
     author: chosen.author,
     dateIst: todayIst,

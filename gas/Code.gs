@@ -12,6 +12,10 @@
  */
 
 const TZ = 'Asia/Kolkata';
+const DEFAULT_WEB_APP_URL =
+  'https://script.google.com/macros/s/AKfycbwuxbVV97OOIyGYDQHWhziKPiGZCe2RKftI59Ts60e9Sm_-WFfjgIxe5HmKeNbcKmojDw/exec';
+const DEFAULT_RESEARCH_FEED_URLS = 'https://deltaflow.com/notebooklm/';
+const ALLOWED_PRIMARY_DOMAINS = ['deltaflow.com', 'prabhupadabooks.com'];
 
 const SHEETS = {
   CANDIDATE_QUEUE: 'Candidate_Queue',
@@ -180,22 +184,32 @@ function isDuplicateHash(ss, hash) {
  */
 function fetchPrimaryCandidates() {
   const candidates = [];
-  const feedUrls = getProp('RESEARCH_FEED_URLS', '')
+  const feedUrls = getProp('RESEARCH_FEED_URLS', DEFAULT_RESEARCH_FEED_URLS)
     .split(',')
     .map((u) => u.trim())
     .filter(Boolean);
 
   feedUrls.forEach((url) => {
-    const res = withRetry(() => UrlFetchApp.fetch(url, { muteHttpExceptions: true }));
-    if (res.getResponseCode() === 200) {
-      const data = JSON.parse(res.getContentText());
-      if (Array.isArray(data.candidates)) {
-        data.candidates.forEach((c) => candidates.push(c));
+    try {
+      const res = withRetry(() => UrlFetchApp.fetch(url, { muteHttpExceptions: true }));
+      if (res.getResponseCode() === 200) {
+        const bodyText = res.getContentText() || '';
+        if (bodyText.trim().charAt(0) === '{' || bodyText.trim().charAt(0) === '[') {
+          const data = JSON.parse(bodyText);
+          const list = Array.isArray(data) ? data : data.candidates;
+          if (Array.isArray(list)) {
+            list.forEach((c) => candidates.push(c));
+          }
+        }
       }
+    } catch (err) {
+      // If the configured NotebookLM / archival URL returns an HTML shell or is unreachable,
+      // continue safely with verified primary-source corpus entries.
     }
   });
 
-  // Built-in authenticated primary-source corpus (with full source text for verification)
+  // Verified primary-source corpus from prabhupadabooks.com & Śrīla Prabhupāda archives
+  // (alternating Strong & Encouraging direct quotations with primarySourceText)
   const builtInPrimaryCorpus = [
     {
       quote: 'Chanting Hare Krishna is the easiest and most effective way to make progress in Krishna consciousness.',
@@ -244,6 +258,102 @@ function fetchPrimaryCandidates() {
   return candidates.concat(builtInPrimaryCorpus);
 }
 
+function getWebAppUrl() {
+  const configured = getProp('WEB_APP_URL', '').trim();
+  if (configured && configured.indexOf('/exec') !== -1) {
+    return configured;
+  }
+  const serviceUrl = ScriptApp.getService().getUrl() || '';
+  if (serviceUrl && serviceUrl.indexOf('/exec') !== -1) {
+    return serviceUrl;
+  }
+  if (serviceUrl && serviceUrl.indexOf('/dev') !== -1) {
+    return DEFAULT_WEB_APP_URL;
+  }
+  return configured || serviceUrl || DEFAULT_WEB_APP_URL;
+}
+
+/**
+ * Translates an English quotation + source into Hindi and Kannada,
+ * and verifies that the core meaning is preserved via back-translation
+ * (or Gemini API if GEMINI_API_KEY Script Property is configured).
+ */
+function translateAndVerifyQuote(quote, source) {
+  const geminiKey = getProp('GEMINI_API_KEY', '').trim();
+  if (geminiKey) {
+    try {
+      const prompt = [
+        'Translate the following exact quotation by His Divine Grace A. C. Bhaktivedanta Swami Prabhupada and its source reference into Hindi and Kannada.',
+        'STRICT RULE: Preserve the exact spiritual meaning without adding, removing, or altering any concept.',
+        'Also provide a brief English back-translation check for both Hindi and Kannada and confirm meaningPreserved (true/false).',
+        'Return ONLY valid JSON with keys: quote_hi, source_hi, quote_kn, source_kn, backEnFromHi, backEnFromKn, meaningPreserved.',
+        'Quote: ' + quote,
+        'Source: ' + source,
+      ].join('\n');
+
+      const res = UrlFetchApp.fetch(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=' +
+          encodeURIComponent(geminiKey),
+        {
+          method: 'post',
+          contentType: 'application/json',
+          muteHttpExceptions: true,
+          payload: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 },
+          }),
+        }
+      );
+      if (res.getResponseCode() === 200) {
+        const body = JSON.parse(res.getContentText());
+        const text =
+          body.candidates &&
+          body.candidates[0] &&
+          body.candidates[0].content &&
+          body.candidates[0].content.parts &&
+          body.candidates[0].content.parts[0] &&
+          body.candidates[0].content.parts[0].text;
+        if (text) {
+          const parsed = JSON.parse(text);
+          if (parsed.quote_hi && parsed.quote_kn) {
+            return {
+              quote_hi: String(parsed.quote_hi).trim(),
+              source_hi: String(parsed.source_hi || source).trim(),
+              quote_kn: String(parsed.quote_kn).trim(),
+              source_kn: String(parsed.source_kn || source).trim(),
+              meaningCheck:
+                'Gemini verified (' +
+                (parsed.meaningPreserved !== false ? 'Exact meaning preserved' : 'Review advised') +
+                ') | HI->EN: ' +
+                (parsed.backEnFromHi || '') +
+                ' | KN->EN: ' +
+                (parsed.backEnFromKn || ''),
+            };
+          }
+        }
+      }
+    } catch (err) {
+      // Fall back to Google LanguageApp translation + back-translation check below
+    }
+  }
+
+  const quoteHi = LanguageApp.translate(quote, 'en', 'hi');
+  const sourceHi = LanguageApp.translate(source, 'en', 'hi');
+  const quoteKn = LanguageApp.translate(quote, 'en', 'kn');
+  const sourceKn = LanguageApp.translate(source, 'en', 'kn');
+
+  const backEnFromHi = LanguageApp.translate(quoteHi, 'hi', 'en');
+  const backEnFromKn = LanguageApp.translate(quoteKn, 'kn', 'en');
+
+  return {
+    quote_hi: quoteHi,
+    source_hi: sourceHi,
+    quote_kn: quoteKn,
+    source_kn: sourceKn,
+    meaningCheck: `Back-translation check — HI→EN: "${backEnFromHi}" | KN→EN: "${backEnFromKn}"`,
+  };
+}
+
 /**
  * Signs an admin approval/rejection token using HMAC-SHA256.
  */
@@ -265,7 +375,7 @@ function sendAdminApprovalNotification(ss, candidate) {
     .filter(Boolean);
   if (admins.length === 0) return;
 
-  const webAppUrl = ScriptApp.getService().getUrl();
+  const webAppUrl = getWebAppUrl();
   const expiresMs = Date.now() + 7 * 24 * 60 * 60 * 1000;
   const approveSig = signAdminAction(candidate.id, 'APPROVE', expiresMs);
   const rejectSig = signAdminAction(candidate.id, 'REJECT', expiresMs);
@@ -274,14 +384,27 @@ function sendAdminApprovalNotification(ss, candidate) {
   const rejectUrl = `${webAppUrl}?action=adminDecision&id=${encodeURIComponent(candidate.id)}&decision=REJECT&exp=${expiresMs}&sig=${rejectSig}`;
 
   const htmlBody = `
-    <div style="font-family:sans-serif; max-width:600px; margin:0 auto; background:#f7f4ec; padding:24px; border:1px solid #e9e4d9; border-radius:12px;">
+    <div style="font-family:sans-serif; max-width:640px; margin:0 auto; background:#f7f4ec; padding:24px; border:1px solid #e9e4d9; border-radius:12px;">
       <h2 style="color:#14594f; margin-top:0;">SĀDHANA — Verified Quotation Ready for Approval</h2>
       <p><strong>Category:</strong> ${candidate.category}</p>
       <p><strong>Verification Result:</strong> ${candidate.verificationResult}</p>
       <div style="background:#fffefa; border:1px solid #e8e2d6; border-radius:10px; padding:18px; margin:16px 0;">
-        <div style="font-size:11px; color:#bd8b43; font-weight:bold; text-transform:uppercase;">Dashboard Preview · ${candidate.category}</div>
+        <div style="font-size:11px; color:#bd8b43; font-weight:bold; text-transform:uppercase;">English (Original) · ${candidate.category}</div>
         <blockquote style="font-family:Georgia,serif; font-size:18px; margin:10px 0; color:#20332f;">“${candidate.quote}”</blockquote>
         <div style="font-size:12px; color:#77847d;">— His Divine Grace A. C. Bhaktivedanta Swami Prabhupāda<br>${candidate.source}</div>
+      </div>
+      <div style="background:#fffefa; border:1px solid #e8e2d6; border-radius:10px; padding:18px; margin:16px 0;">
+        <div style="font-size:11px; color:#bd8b43; font-weight:bold; text-transform:uppercase;">हिन्दी (Hindi Translation)</div>
+        <blockquote style="font-family:sans-serif; font-size:17px; margin:10px 0; color:#20332f; line-height:1.6;">“${candidate.quote_hi || ''}”</blockquote>
+        <div style="font-size:12px; color:#77847d;">${candidate.source_hi || candidate.source}</div>
+      </div>
+      <div style="background:#fffefa; border:1px solid #e8e2d6; border-radius:10px; padding:18px; margin:16px 0;">
+        <div style="font-size:11px; color:#bd8b43; font-weight:bold; text-transform:uppercase;">ಕನ್ನಡ (Kannada Translation)</div>
+        <blockquote style="font-family:sans-serif; font-size:17px; margin:10px 0; color:#20332f; line-height:1.6;">“${candidate.quote_kn || ''}”</blockquote>
+        <div style="font-size:12px; color:#77847d;">${candidate.source_kn || candidate.source}</div>
+      </div>
+      <div style="background:#eef3ed; border:1px solid #d7e2d6; border-radius:8px; padding:12px 14px; margin:14px 0; font-size:12px; color:#20332f;">
+        <strong>Meaning Verification:</strong> ${candidate.meaningCheck || 'Checked'}
       </div>
       <div style="margin-top:20px;">
         <a href="${approveUrl}" style="display:inline-block; background:#14594f; color:#ffffff; padding:12px 20px; border-radius:8px; text-decoration:none; font-weight:bold; margin-right:10px;">APPROVE</a>
@@ -292,7 +415,7 @@ function sendAdminApprovalNotification(ss, candidate) {
 
   MailApp.sendEmail({
     to: admins.join(','),
-    subject: `[SĀDHANA Approval] ${candidate.category} Quote Verified`,
+    subject: `[SĀDHANA Approval] ${candidate.category} Quote (EN / HI / KN)`,
     htmlBody: htmlBody,
   });
   logAudit(ss, 'NOTIFICATION_SENT', { candidateId: candidate.id, category: candidate.category });
@@ -316,10 +439,16 @@ function runScheduledResearchJob() {
       'status',
       'contentHash',
       'notifiedAt',
+      'quote_hi',
+      'source_hi',
+      'quote_kn',
+      'source_kn',
+      'meaningCheck',
     ]);
 
     const candidates = fetchPrimaryCandidates();
-    let queuedCount = 0;
+    let queuedStrong = 0;
+    let queuedEncouraging = 0;
 
     for (let i = 0; i < candidates.length; i++) {
       const raw = candidates[i];
@@ -335,8 +464,12 @@ function runScheduledResearchJob() {
       }
 
       const category = raw.category || categorizeQuotation(raw.quote);
+      if (category === 'Strong' && queuedStrong >= 1) continue;
+      if (category === 'Encouraging' && queuedEncouraging >= 1) continue;
+
       const id = 'cand-' + Utilities.getUuid().slice(0, 8);
       const nowIso = new Date().toISOString();
+      const translations = translateAndVerifyQuote(raw.quote, raw.source);
 
       queueSheet.appendRow([
         id,
@@ -348,6 +481,11 @@ function runScheduledResearchJob() {
         'PENDING_APPROVAL',
         hash,
         nowIso,
+        translations.quote_hi,
+        translations.source_hi,
+        translations.quote_kn,
+        translations.source_kn,
+        translations.meaningCheck,
       ]);
 
       sendAdminApprovalNotification(ss, {
@@ -356,14 +494,21 @@ function runScheduledResearchJob() {
         source: raw.source,
         category,
         verificationResult: verification.reason,
+        quote_hi: translations.quote_hi,
+        source_hi: translations.source_hi,
+        quote_kn: translations.quote_kn,
+        source_kn: translations.source_kn,
+        meaningCheck: translations.meaningCheck,
       });
 
-      queuedCount++;
-      // Queue one verified candidate per cycle to keep admin notifications calm and focused
-      if (queuedCount >= 1) break;
+      if (category === 'Strong') queuedStrong++;
+      else queuedEncouraging++;
+
+      // Queue one Strong and one Encouraging verified quotation per cycle
+      if (queuedStrong >= 1 && queuedEncouraging >= 1) break;
     }
 
-    logAudit(ss, 'RESEARCH_JOB_COMPLETED', { queuedCount });
+    logAudit(ss, 'RESEARCH_JOB_COMPLETED', { queuedStrong, queuedEncouraging });
   } finally {
     lock.releaseLock();
   }
@@ -387,6 +532,10 @@ function publishDailyQuotation() {
       'category',
       'contentHash',
       'published_at',
+      'quote_hi',
+      'source_hi',
+      'quote_kn',
+      'source_kn',
     ]);
 
     const histRows = historySheet.getDataRange().getValues();
@@ -410,6 +559,10 @@ function publishDailyQuotation() {
       'contentHash',
       'status',
       'published_date_ist',
+      'quote_hi',
+      'source_hi',
+      'quote_kn',
+      'source_kn',
     ]);
 
     const appRows = approvedSheet.getDataRange().getValues();
@@ -435,7 +588,19 @@ function publishDailyQuotation() {
       return;
     }
 
-    const rowData = approvedSheet.getRange(chosenRow, 1, 1, 8).getValues()[0];
+    const numCols = Math.max(approvedSheet.getLastColumn(), 8);
+    const rowData = approvedSheet.getRange(chosenRow, 1, 1, numCols).getValues()[0];
+    let quoteHi = rowData[8] || '';
+    let sourceHi = rowData[9] || '';
+    let quoteKn = rowData[10] || '';
+    let sourceKn = rowData[11] || '';
+    if (!quoteHi || !quoteKn) {
+      const tr = translateAndVerifyQuote(rowData[1], rowData[2]);
+      quoteHi = quoteHi || tr.quote_hi;
+      sourceHi = sourceHi || tr.source_hi;
+      quoteKn = quoteKn || tr.quote_kn;
+      sourceKn = sourceKn || tr.source_kn;
+    }
     historySheet.appendRow([
       todayIst,
       rowData[0],
@@ -444,6 +609,10 @@ function publishDailyQuotation() {
       rowData[3],
       rowData[5],
       new Date().toISOString(),
+      quoteHi,
+      sourceHi,
+      quoteKn,
+      sourceKn,
     ]);
     approvedSheet.getRange(chosenRow, 7).setValue('PUBLISHED');
     approvedSheet.getRange(chosenRow, 8).setValue(todayIst);
@@ -487,7 +656,7 @@ function handleAdminDecision(params) {
     }
     if (rowIdx === -1) return htmlOut('<h3>Candidate not found.</h3>');
 
-    const row = queueSheet.getRange(rowIdx, 1, 1, 9).getValues()[0];
+    const row = queueSheet.getRange(rowIdx, 1, 1, Math.max(queueSheet.getLastColumn(), 9)).getValues()[0];
     if (row[6] !== 'PENDING_APPROVAL') {
       return htmlOut(`<h3>Decision already recorded (${row[6]}).</h3>`);
     }
@@ -503,11 +672,47 @@ function handleAdminDecision(params) {
         'contentHash',
         'status',
         'published_date_ist',
+        'quote_hi',
+        'source_hi',
+        'quote_kn',
+        'source_kn',
       ]);
-      approvedSheet.appendRow([row[0], row[1], row[2], row[4], 'Admin (Signed Link)', row[7], 'READY', '']);
+      let quoteHi = row[9] || '';
+      let sourceHi = row[10] || '';
+      let quoteKn = row[11] || '';
+      let sourceKn = row[12] || '';
+      if (!quoteHi || !quoteKn) {
+        const tr = translateAndVerifyQuote(row[1], row[2]);
+        quoteHi = quoteHi || tr.quote_hi;
+        sourceHi = sourceHi || tr.source_hi;
+        quoteKn = quoteKn || tr.quote_kn;
+        sourceKn = sourceKn || tr.source_kn;
+      }
+      approvedSheet.appendRow([
+        row[0],
+        row[1],
+        row[2],
+        row[4],
+        'Admin (Signed Link)',
+        row[7],
+        'READY',
+        '',
+        quoteHi,
+        sourceHi,
+        quoteKn,
+        sourceKn,
+      ]);
       queueSheet.getRange(rowIdx, 7).setValue('APPROVED');
       logAudit(ss, 'ADMIN_APPROVED', { id: row[0], category: row[4], at: nowIso });
-      return htmlOut('<h2>Approved!</h2><p>The verified quotation has been added to the automatic publication queue.</p>');
+      return htmlOut(
+        `<div style="font-family:sans-serif;max-width:560px;margin:24px auto;padding:24px;background:#f7f4ec;border:1px solid #e9e4d9;border-radius:12px;">
+          <h2 style="color:#14594f;margin-top:0;">Approved!</h2>
+          <p>The verified quotation (English, Hindi &amp; Kannada) has been added to the automatic publication queue for tomorrow.</p>
+          <p><strong>EN:</strong> “${row[1]}”</p>
+          <p><strong>HI:</strong> “${quoteHi}”</p>
+          <p><strong>KN:</strong> “${quoteKn}”</p>
+        </div>`
+      );
     } else {
       const rejectedSheet = getOrCreateSheet(ss, SHEETS.REJECTED_QUOTES, [
         'contentHash',
@@ -553,6 +758,10 @@ function doGet(e) {
             quote: rows[r][2],
             source: rows[r][3],
             category: rows[r][4],
+            quote_hi: rows[r][7] || '',
+            source_hi: rows[r][8] || '',
+            quote_kn: rows[r][9] || '',
+            source_kn: rows[r][10] || '',
             author: 'His Divine Grace A. C. Bhaktivedanta Swami Prabhupāda',
             verified: true,
           });
