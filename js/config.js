@@ -6,7 +6,7 @@ export const CONFIG = {
   APP_NAME: 'SADHANA',
   APP_VERSION: '1.0.0',
   TIMEZONE: 'Asia/Kolkata',
-  GOOGLE_CLIENT_ID: '366975278363-n9nnr9vl0mjhfln3ht6eidj3sc0bqec5.apps.googleusercontent.com',
+  GOOGLE_CLIENT_ID: '366975278363-9seuk9jf8nfohdqumoo24noddu3jk2v3.apps.googleusercontent.com',
   GOOGLE_SCOPES: [
     'openid',
     'profile',
