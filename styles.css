@@ -43,3 +43,44 @@ body{font-family:"Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
 .auth-gate-privacy{font-size:12.5px;color:#465953;margin:22px 0 0;line-height:1.5}
 .auth-gate-privacy a{color:#14594f;font-weight:600;text-decoration:none}
 .auth-gate-privacy a:hover{text-decoration:underline}
+.reconnect-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:#eef5f2;border:1px solid #c5dbd3;border-radius:11px;padding:12px 16px;margin-top:20px;font-size:13.5px;color:#14594f;font-weight:500}
+.japa-input-row{display:flex;align-items:center;gap:6px}
+.japa-step-btn{width:38px;height:40px;border:1px solid #dfd8c8;background:#f9f6ef;color:#14594f;border-radius:8px;font-size:18px;font-weight:700;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.japa-step-btn:hover{background:#ece6d8}
+.save-message.success{color:#14594f;font-weight:600}
+/* Universal High-Readability Upgrade (Elderly, Layman & Child-Friendly: >=14px min, 17px body, 7:1 contrast, 48px touch targets) */
+:root{--ink:#14211E;--muted:#32423D}
+body{font-size:17px!important;line-height:1.6!important;color:var(--ink)!important}
+.eyebrow,.quote-kicker,.side-label{font-size:13px!important;letter-spacing:1.4px!important;color:#7A541A!important;font-weight:700!important}
+.side-label{color:#D9E8E1!important}
+.nav-item{font-size:15.5px!important;min-height:48px!important}
+.welcome-copy,.section-copy,.quote-note,.card-foot,.muted{font-size:15.5px!important;line-height:1.55!important;color:var(--muted)!important}
+.quote-content blockquote{font-size:22px!important;line-height:1.6!important;color:#111E1B!important}
+.quote-source{font-size:15px!important;color:#273833!important;font-weight:600!important}
+.practice-title h3{font-size:19px!important;color:var(--ink)!important}
+.practice-title span,.practice-card>label,.optional-label{font-size:15px!important;color:#243530!important}
+.field-with-unit{min-height:48px!important}
+.field-with-unit input,.text-input{font-size:17px!important;min-height:46px!important;color:#111E1B!important}
+.field-with-unit span{font-size:14px!important;color:var(--muted)!important}
+.japa-step-btn{width:48px!important;height:48px!important;font-size:22px!important}
+.check-row{font-size:16px!important;min-height:48px!important;display:flex!important;align-items:center!important}
+.custom-check{width:22px!important;height:22px!important}
+.save-button,.outline-button{min-height:48px!important;font-size:16px!important;padding:12px 20px!important}
+.save-message{font-size:15px!important}
+.summary-stats strong{font-size:26px!important}
+.summary-stats span,.streak-card small,.date-pill,.today-chip{font-size:14px!important;color:var(--muted)!important}
+.streak-card strong{font-size:18px!important}
+.setting-row{font-size:16px!important;color:var(--ink)!important}
+.footer{font-size:14.5px!important;color:var(--muted)!important}
+.mobile-nav{height:72px!important}
+.mobile-nav button{font-size:13px!important;min-height:52px!important}
+/* Landing & Onboarding Polish */
+.auth-gate-logo{width:84px;height:84px;border-radius:50%;object-fit:cover;margin:0 auto 14px;border:3px solid #c58b35;box-shadow:0 4px 14px rgba(20,89,79,.16)}
+.auth-gate-mantra{font-size:13px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:#7A541A;margin-bottom:6px}
+.auth-gate-points{list-style:none;padding:0;margin:0 0 22px;text-align:left;display:grid;gap:8px;font-size:15.5px;color:#243530;background:#f7f4ec;border-radius:10px;padding:14px 16px;border:1px solid #e5dfd1}
+.google-signin-btn{min-height:52px!important;font-size:16px!important}
+.onboard-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.onboard-field{margin-bottom:14px}
+.onboard-field label{display:block;font-size:15px;font-weight:600;color:#14211E;margin-bottom:6px}
+.onboard-field input{width:100%;min-height:48px;padding:10px 12px;border:1px solid #d5cebe;border-radius:9px;font-size:17px;font-family:"Inter",sans-serif;color:#111E1B;background:#fff}
+@media(max-width:560px){.onboard-grid{grid-template-columns:1fr}}

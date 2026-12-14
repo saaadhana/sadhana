@@ -2,6 +2,21 @@ import { CONFIG } from './config.js';
 import { getISTDateKey } from './timezone.js';
 import { VERIFIED_WISDOM_LIBRARY } from './wisdom.js';
 
+const PRABHUPADA_DAILY_PHOTOS = [
+  'assets/srila-prabhupada.jpg',
+  'assets/prabhupada-2.jpg',
+  'assets/prabhupada-3.jpg',
+  'assets/prabhupada-4.jpg',
+  'assets/prabhupada-5.jpg',
+  'assets/prabhupada-6.jpg',
+];
+
+export function selectDailyPrabhupadaPhoto(dateIst = getISTDateKey()) {
+  const [y, m, d] = dateIst.split('-').map(Number);
+  const dayNumber = Math.floor(Date.UTC(y, m - 1, d) / 86400000);
+  return PRABHUPADA_DAILY_PHOTOS[dayNumber % PRABHUPADA_DAILY_PHOTOS.length];
+}
+
 /**
  * Fetches today's server-published quotation from Google Apps Script (Asia/Kolkata).
  * All devotees receive the exact same approved, source-verified quotation for the day,

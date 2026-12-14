@@ -15,7 +15,7 @@ import {
   readAllSadhanaEntries,
 } from './drive-sheets.js';
 import { saveSadhanaEntry, computeDailyScorePct } from './sadhana-store.js';
-import { fetchPublishedDailyQuote } from './wisdom-client.js';
+import { fetchPublishedDailyQuote, selectDailyPrabhupadaPhoto } from './wisdom-client.js';
 import { getISTDateKey, getMonthKey } from './timezone.js';
 import { calculateStreak, computeWeeklyAnalytics, computeMonthlyAnalytics } from './analytics.js';
 import { generateCompanionFeedback } from './companion.js';
@@ -38,6 +38,23 @@ const state = {
 };
 
 const el = (id) => document.getElementById(id);
+
+function cacheUserData(sub, profile, entries) {
+  if (!sub) return;
+  try {
+    localStorage.setItem(`${LOCAL_PREFIX}cache_${sub}`, JSON.stringify({ profile, entries }));
+  } catch { /* ignore quota */ }
+}
+
+function loadCachedUserData(sub) {
+  if (!sub) return null;
+  try {
+    const raw = localStorage.getItem(`${LOCAL_PREFIX}cache_${sub}`);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 function loadLocalEntries() {
   try {
@@ -222,6 +239,10 @@ function renderProgressAndAccount() {
 }
 
 async function loadDailyQuote() {
+  const photoEl = el('prabhupadaPhoto');
+  if (photoEl) {
+    photoEl.src = selectDailyPrabhupadaPhoto();
+  }
   const q = await fetchPublishedDailyQuote();
   el('dailyQuote').textContent = q.quote;
   el('quoteSource').textContent = q.source;
@@ -239,12 +260,18 @@ async function connectGoogleAccount() {
     state.accessToken = accessToken;
 
     let file = await findPersonalSpreadsheet(accessToken, user);
-    let spreadsheetId = file?.id;
-    if (!spreadsheetId) {
-      spreadsheetId = await createPersonalSpreadsheet(accessToken, user, state.profile);
-    } else {
-      await verifySpreadsheetOwnership(accessToken, spreadsheetId, user);
+    if (!file) {
+      // New devotee: show Onboarding screen first to collect Name & Daily Targets!
+      state.session = { isDemo: false, user, spreadsheetId: null, onboarded: false };
+      el('onboardName').value = user.name || '';
+      el('authGate').style.display = 'none';
+      el('appShell').style.display = 'none';
+      el('onboardingGate').style.display = 'flex';
+      return;
     }
+
+    const spreadsheetId = file.id;
+    await verifySpreadsheetOwnership(accessToken, spreadsheetId, user);
 
     const session = { isDemo: false, user, spreadsheetId, onboarded: true };
     saveSession(session);
@@ -256,11 +283,13 @@ async function connectGoogleAccount() {
     ]);
     if (profile) state.profile = profile;
     state.entries = entries.sort((a, b) => a.dateIst.localeCompare(b.dateIst));
+    cacheUserData(user.sub, state.profile, state.entries);
+    if (el('reconnectBanner')) el('reconnectBanner').style.display = 'none';
 
     const todayEntry = state.entries.find((e) => e.dateIst === getISTDateKey());
     if (todayEntry) setFormValues(todayEntry);
     renderProgressAndAccount();
-    el('saveMessage').textContent = 'Connected to your personal Google Sheet.';
+    el('saveMessage').textContent = 'Synced with your personal Google Sheet.';
   } catch (err) {
     el('accountStatusText').textContent = err.message || 'Could not connect Google account.';
   }
@@ -291,6 +320,19 @@ function bindEvents() {
     el(id).addEventListener('input', updateLiveSummary)
   );
 
+  document.querySelectorAll('[data-japa-step]').forEach((btn) =>
+    btn.addEventListener('click', () => {
+      const input = el('japa');
+      const next = Math.max(0, Math.min(192, (Number(input.value) || 0) + Number(btn.dataset.japaStep)));
+      input.value = next;
+      updateLiveSummary();
+    })
+  );
+
+  el('btnQuickSync')?.addEventListener('click', async () => {
+    await connectGoogleAccount();
+  });
+
   el('sadhanaForm').addEventListener('submit', async (e) => {
     e.preventDefault();
     const btn = el('saveSadhanaBtn');
@@ -315,7 +357,9 @@ function bindEvents() {
           currentEntries: state.entries,
         });
         state.entries = res.entries;
-        msg.textContent = `Saved to your personal Google Sheet (${entry.dateIst} IST).`;
+        cacheUserData(state.session.user?.sub, state.profile, state.entries);
+        msg.className = 'save-message success';
+        msg.textContent = `✓ Saved to your personal Google Sheet (${entry.dateIst} IST).`;
       } else {
         entry.dailyScorePct = computeDailyScorePct(entry, state.profile);
         const list = [...state.entries];
@@ -343,12 +387,47 @@ function bindEvents() {
     btn.disabled = true;
     await connectGoogleAccount();
     btn.disabled = false;
-    if (state.session && !state.session.isDemo) {
+    if (state.session && !state.session.isDemo && state.session.onboarded) {
       el('authGate').style.display = 'none';
       el('appShell').style.display = 'flex';
-    } else if (errEl) {
+    } else if (!state.session && errEl) {
       errEl.textContent = el('accountStatusText').textContent;
       errEl.style.display = 'block';
+    }
+  });
+  el('onboardingForm')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const btn = el('btnCompleteOnboarding');
+    const errEl = el('onboardingError');
+    errEl.style.display = 'none';
+    btn.disabled = true;
+    btn.textContent = 'Creating your personal Google Sheet...';
+    try {
+      const token = getValidAccessToken() || state.accessToken;
+      const profile = {
+        displayName: el('onboardName').value.trim() || state.session.user.name,
+        japaTarget: Math.max(1, Number(el('onboardJapa').value) || 16),
+        readingTargetMin: Math.max(5, Number(el('onboardReading').value) || 30),
+        hearingTargetMin: Math.max(5, Number(el('onboardHearing').value) || 30),
+        deityTargetMin: Math.max(5, Number(el('onboardDeity').value) || 20),
+        serviceTargetMin: Math.max(5, Number(el('onboardService').value) || 60),
+      };
+      const spreadsheetId = await createPersonalSpreadsheet(token, state.session.user, profile);
+      const session = { isDemo: false, user: state.session.user, spreadsheetId, onboarded: true };
+      saveSession(session);
+      state.session = session;
+      state.profile = profile;
+      state.entries = [];
+      cacheUserData(session.user.sub, profile, []);
+      el('onboardingGate').style.display = 'none';
+      el('appShell').style.display = 'flex';
+      renderProgressAndAccount();
+    } catch (err) {
+      errEl.textContent = err.message || 'Could not save preferences.';
+      errEl.style.display = 'block';
+    } finally {
+      btn.disabled = false;
+      btn.textContent = 'Save & Enter My Sādhana →';
     }
   });
   el('btnSignOut').addEventListener('click', () => {
@@ -412,11 +491,22 @@ async function init() {
         ]);
         if (profile) state.profile = profile;
         state.entries = entries.sort((a, b) => a.dateIst.localeCompare(b.dateIst));
+        cacheUserData(saved.user?.sub, state.profile, state.entries);
       } catch {
-        state.entries = loadLocalEntries();
+        const cached = loadCachedUserData(saved.user?.sub);
+        if (cached) {
+          if (cached.profile) state.profile = cached.profile;
+          state.entries = cached.entries || [];
+        }
+        if (el('reconnectBanner')) el('reconnectBanner').style.display = 'flex';
       }
     } else {
-      state.entries = loadLocalEntries();
+      const cached = loadCachedUserData(saved.user?.sub);
+      if (cached) {
+        if (cached.profile) state.profile = cached.profile;
+        state.entries = cached.entries || [];
+      }
+      if (el('reconnectBanner')) el('reconnectBanner').style.display = 'flex';
     }
   } else {
     el('appShell').style.display = 'none';
