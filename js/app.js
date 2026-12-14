@@ -204,20 +204,20 @@ function renderProgressAndAccount() {
   el('prefServiceTarget').value = state.profile.serviceTargetMin || 60;
 
   if (state.session && !state.session.isDemo && state.session.spreadsheetId) {
-    el('sidebarMode').textContent = 'Google Sheet synced';
-    el('accountStatusText').textContent = `Connected as ${state.session.user.email}. Your journal is stored in your own Google Drive.`;
+    el('sidebarMode').textContent = 'Synced';
+    el('accountStatusText').textContent = `Signed in as ${state.session.user.email}. Your journal is saved in your own Google Drive.`;
     const link = el('linkPersonalSheet');
     link.href = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(state.session.spreadsheetId)}/edit`;
     link.style.display = 'inline-block';
     el('btnSignOut').style.display = 'inline-block';
-    el('btnConnectGoogle').textContent = 'Reconnect / Switch Google account';
-    el('saveMessage').textContent = 'Connected to your personal Google Sheet.';
+    el('btnConnectGoogle').textContent = 'Switch Google account';
+    el('saveMessage').textContent = 'Synced with your personal Google Sheet.';
   } else {
-    el('sidebarMode').textContent = 'Local browser';
-    el('accountStatusText').textContent = 'Not signed in. Entries are saved locally in this browser until you connect your Google account.';
+    el('sidebarMode').textContent = 'This device';
+    el('accountStatusText').textContent = 'Not signed in. Entries are saved on this device until you connect your Google account.';
     el('linkPersonalSheet').style.display = 'none';
     el('btnSignOut').style.display = 'none';
-    el('btnConnectGoogle').textContent = 'Connect Google account';
+    el('btnConnectGoogle').textContent = 'Sign in with Google';
   }
 }
 
@@ -235,7 +235,7 @@ async function loadDailyQuote() {
 async function connectGoogleAccount() {
   try {
     el('accountStatusText').textContent = 'Connecting to Google...';
-    const { accessToken, user } = await signInWithGoogle({ prompt: 'select_account' });
+    const { accessToken, user } = await signInWithGoogle({ prompt: 'consent' });
     state.accessToken = accessToken;
 
     let file = await findPersonalSpreadsheet(accessToken, user);
@@ -336,12 +336,29 @@ function bindEvents() {
   });
 
   el('btnConnectGoogle').addEventListener('click', connectGoogleAccount);
+  el('btnGateSignIn')?.addEventListener('click', async () => {
+    const btn = el('btnGateSignIn');
+    const errEl = el('authGateError');
+    if (errEl) errEl.style.display = 'none';
+    btn.disabled = true;
+    await connectGoogleAccount();
+    btn.disabled = false;
+    if (state.session && !state.session.isDemo) {
+      el('authGate').style.display = 'none';
+      el('appShell').style.display = 'flex';
+    } else if (errEl) {
+      errEl.textContent = el('accountStatusText').textContent;
+      errEl.style.display = 'block';
+    }
+  });
   el('btnSignOut').addEventListener('click', () => {
     clearSession();
     state.session = null;
     state.accessToken = null;
     state.entries = loadLocalEntries();
     renderProgressAndAccount();
+    el('appShell').style.display = 'none';
+    el('authGate').style.display = 'flex';
   });
 
   el('btnSaveSettings').addEventListener('click', async () => {
@@ -383,6 +400,8 @@ async function init() {
   const saved = loadSavedSession();
   if (saved && !saved.isDemo && saved.spreadsheetId) {
     state.session = saved;
+    el('authGate').style.display = 'none';
+    el('appShell').style.display = 'flex';
     const token = getValidAccessToken();
     if (token) {
       try {
@@ -400,8 +419,8 @@ async function init() {
       state.entries = loadLocalEntries();
     }
   } else {
-    state.profile = loadLocalProfile();
-    state.entries = loadLocalEntries();
+    el('appShell').style.display = 'none';
+    el('authGate').style.display = 'flex';
   }
 
   const todayEntry = state.entries.find((e) => e.dateIst === getISTDateKey());

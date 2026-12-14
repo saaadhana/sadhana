@@ -131,6 +131,16 @@ export function signInWithGoogle({ prompt = 'select_account', loginHint = '' } =
           );
           return;
         }
+        const grantedScope = String(tokenResponse.scope || '');
+        if (!grantedScope.includes('drive.file')) {
+          reject(
+            new AuthError(
+              'Please check the Google Drive permission box on the consent screen so SADHANA can create your personal Google Sheet.',
+              'INSUFFICIENT_SCOPE'
+            )
+          );
+          return;
+        }
         try {
           saveAccessToken(tokenResponse.access_token, Number(tokenResponse.expires_in) || 3500);
           const user = await fetchGoogleUserProfile(tokenResponse.access_token);
