@@ -39,23 +39,25 @@ export function saveSession(session) {
 
 export function clearSession() {
   localStorage.removeItem(SESSION_KEY);
+  localStorage.removeItem(TOKEN_KEY);
   sessionStorage.removeItem(TOKEN_KEY);
 }
 
 /**
- * Stores short-lived OAuth access token in sessionStorage only.
+ * Stores OAuth access token in localStorage until expiry so new tabs stay signed in.
  */
 export function saveAccessToken(accessToken, expiresInSec = 3500) {
   const expiresAt = Date.now() + Math.max(60, expiresInSec - 60) * 1000;
-  sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ accessToken, expiresAt }));
+  localStorage.setItem(TOKEN_KEY, JSON.stringify({ accessToken, expiresAt }));
 }
 
 export function getValidAccessToken() {
   try {
-    const raw = sessionStorage.getItem(TOKEN_KEY);
+    const raw = localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!parsed.accessToken || Date.now() >= parsed.expiresAt) {
+      localStorage.removeItem(TOKEN_KEY);
       sessionStorage.removeItem(TOKEN_KEY);
       return null;
     }

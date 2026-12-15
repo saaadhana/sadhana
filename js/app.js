@@ -404,6 +404,7 @@ async function connectGoogleAccount() {
     if (!file) {
       // New devotee: show Onboarding screen first to collect Name & Daily Targets!
       state.session = { isDemo: false, user, spreadsheetId: null, onboarded: false };
+      saveSession(state.session);
       el('onboardName').value = user.name || '';
       el('authGate').style.display = 'none';
       el('appShell').style.display = 'none';
@@ -649,7 +650,6 @@ async function init() {
   applyLanguage(getSavedLanguage());
   updateDateLabels();
   bindEvents();
-  await loadDailyQuote();
 
   const params = new URLSearchParams(window.location.search);
   if (params.get('reset') === '1') {
@@ -658,6 +658,8 @@ async function init() {
   }
   const previewMode = params.get('preview');
   const saved = loadSavedSession();
+
+  // Immediately show the right screen synchronously BEFORE awaiting network calls (prevents login screen flash!)
   if (previewMode === 'onboarding') {
     el('authGate').style.display = 'none';
     el('appShell').style.display = 'none';
@@ -681,11 +683,45 @@ async function init() {
       el('settingsView')?.classList.add('active-view');
       document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('active', b.dataset.view === 'settings'));
     }
+  } else if (saved && !saved.isDemo && !saved.spreadsheetId) {
+    state.session = saved;
+    el('authGate').style.display = 'none';
+    el('appShell').style.display = 'none';
+    el('onboardingGate').style.display = 'flex';
   } else if (saved && !saved.isDemo && saved.spreadsheetId) {
     state.session = saved;
     el('authGate').style.display = 'none';
+    el('onboardingGate').style.display = 'none';
     el('appShell').style.display = 'flex';
-    const token = getValidAccessToken();
+    const cached = loadCachedUserData(saved.user?.sub);
+    if (cached) {
+      if (cached.profile) state.profile = cached.profile;
+      state.entries = cached.entries || [];
+    }
+  } else {
+    document.documentElement.classList.remove('has-session');
+    el('appShell').style.display = 'none';
+    el('authGate').style.display = 'flex';
+  }
+
+  const todayEntry = state.entries.find((e) => e.dateIst === getISTDateKey());
+  if (todayEntry) setFormValues(todayEntry);
+  updateLiveSummary();
+  renderProgressAndAccount();
+
+  // Fetch daily quote and sync personal Google Sheet in background without blocking first paint
+  loadDailyQuote();
+
+  if (saved && !saved.isDemo && saved.spreadsheetId && previewMode !== '1' && previewMode !== 'settings' && previewMode !== 'onboarding') {
+    let token = getValidAccessToken();
+    if (!token && saved.user?.email && window.google?.accounts?.oauth2) {
+      try {
+        const silent = await signInWithGoogle({ prompt: '', loginHint: saved.user.email });
+        token = silent.accessToken;
+      } catch {
+        // Silent refresh not available without user interaction; fall back to cached data + reconnect banner
+      }
+    }
     if (token) {
       try {
         await verifySpreadsheetOwnership(token, saved.spreadsheetId, saved.user);
@@ -696,31 +732,17 @@ async function init() {
         if (profile) state.profile = profile;
         state.entries = entries.sort((a, b) => a.dateIst.localeCompare(b.dateIst));
         cacheUserData(saved.user?.sub, state.profile, state.entries);
+        const refreshedToday = state.entries.find((e) => e.dateIst === getISTDateKey());
+        if (refreshedToday) setFormValues(refreshedToday);
+        updateLiveSummary();
+        renderProgressAndAccount();
       } catch {
-        const cached = loadCachedUserData(saved.user?.sub);
-        if (cached) {
-          if (cached.profile) state.profile = cached.profile;
-          state.entries = cached.entries || [];
-        }
         if (el('reconnectBanner')) el('reconnectBanner').style.display = 'flex';
       }
     } else {
-      const cached = loadCachedUserData(saved.user?.sub);
-      if (cached) {
-        if (cached.profile) state.profile = cached.profile;
-        state.entries = cached.entries || [];
-      }
       if (el('reconnectBanner')) el('reconnectBanner').style.display = 'flex';
     }
-  } else {
-    el('appShell').style.display = 'none';
-    el('authGate').style.display = 'flex';
   }
-
-  const todayEntry = state.entries.find((e) => e.dateIst === getISTDateKey());
-  if (todayEntry) setFormValues(todayEntry);
-  updateLiveSummary();
-  renderProgressAndAccount();
 }
 
 init();

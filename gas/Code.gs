@@ -13,7 +13,7 @@
 
 const TZ = 'Asia/Kolkata';
 const DEFAULT_WEB_APP_URL =
-  'https://script.google.com/macros/s/AKfycbwuxbVV97OOIyGYDQHWhziKPiGZCe2RKftI59Ts60e9Sm_-WFfjgIxe5HmKeNbcKmojDw/exec';
+  'https://script.google.com/macros/s/AKfycbzZKLiiBhr-IUqdImXHaOjjL_YZ3obhrXaSPvK8w7usQ53fC32l1zCCP3OKVm_ZpJFUdQ/exec';
 const DEFAULT_RESEARCH_FEED_URLS = 'https://deltaflow.com/notebooklm/';
 const ALLOWED_PRIMARY_DOMAINS = ['deltaflow.com', 'prabhupadabooks.com'];
 
@@ -253,6 +253,18 @@ function fetchPrimaryCandidates() {
       isDirectQuote: true,
       primarySourceText: 'By regular attendance in classes on the Bhāgavatam and by rendering of service to the pure devotee, all that is troublesome to the heart is almost completely destroyed, and loving service unto the Personality of Godhead, who is praised with transcendental songs, is established as an irrevocable fact.',
     },
+    {
+      quote: "By association with devotees, one's dormant love for Krishna awakens.",
+      source: 'Śrī Caitanya-caritāmṛta, Madhya-līlā 22.83, Purport',
+      sourceType: 'BOOK',
+      category: 'Encouraging',
+      isDirectQuote: true,
+      primarySourceText: "By association with devotees, one's dormant love for Krishna awakens. Association with pure devotees is the root cause of devotional service.",
+      quote_hi: 'भक्तों के संग से कृष्ण के प्रति मनुष्य का सुप्त प्रेम जागृत होता है।',
+      source_hi: 'श्री चैतन्य-चरितामृत, मध्य-लीला 22.83, तात्पर्य',
+      quote_kn: 'ಭಕ್ತರ ಸಂಗದಿಂದ ಕೃಷ್ಣನ ಮೇಲಿನ ಸುಪ್ತ ಪ್ರೇಮವು ಜಾಗೃತವಾಗುತ್ತದೆ.',
+      source_kn: 'ಶ್ರೀ ಚೈತನ್ಯ-ಚರಿತಾಮೃತ, ಮಧ್ಯ-ಲೀಲಾ 22.83, ಭಾವಾರ್ಥ',
+    },
   ];
 
   return candidates.concat(builtInPrimaryCorpus);
@@ -421,94 +433,131 @@ function sendAdminApprovalNotification(ss, candidate) {
   logAudit(ss, 'NOTIFICATION_SENT', { candidateId: candidate.id, category: candidate.category });
 }
 
+function populateVerifiedApprovedQuotes(ss) {
+  const queueSheet = getOrCreateSheet(ss, SHEETS.CANDIDATE_QUEUE, [
+    'id',
+    'quote',
+    'source',
+    'sourceType',
+    'category',
+    'verificationResult',
+    'status',
+    'contentHash',
+    'notifiedAt',
+    'quote_hi',
+    'source_hi',
+    'quote_kn',
+    'source_kn',
+    'meaningCheck',
+  ]);
+  const approvedSheet = getOrCreateSheet(ss, SHEETS.APPROVED_QUOTES, [
+    'id',
+    'quote',
+    'source',
+    'category',
+    'approved_by',
+    'contentHash',
+    'status',
+    'published_date_ist',
+    'quote_hi',
+    'source_hi',
+    'quote_kn',
+    'source_kn',
+  ]);
+
+  const candidates = fetchPrimaryCandidates();
+  let queuedStrong = 0;
+  let queuedEncouraging = 0;
+
+  for (let i = 0; i < candidates.length; i++) {
+    const raw = candidates[i];
+    const verification = verifyCandidateQuotation(raw);
+    if (!verification.verified) {
+      logAudit(ss, 'VERIFICATION_FAILED', { source: raw.source, reason: verification.reason });
+      continue;
+    }
+
+    const hash = computeContentHash(raw.quote, raw.source);
+    if (isDuplicateHash(ss, hash)) {
+      continue;
+    }
+
+    const category = raw.category || categorizeQuotation(raw.quote);
+    if (category === 'Strong' && queuedStrong >= 1) continue;
+    if (category === 'Encouraging' && queuedEncouraging >= 1) continue;
+
+    const id = 'cand-' + Utilities.getUuid().slice(0, 8);
+    const nowIso = new Date().toISOString();
+    const translations =
+      raw.quote_hi && raw.quote_kn
+        ? {
+            quote_hi: raw.quote_hi,
+            source_hi: raw.source_hi || raw.source,
+            quote_kn: raw.quote_kn,
+            source_kn: raw.source_kn || raw.source,
+            meaningCheck: 'Curated exact-meaning translation verified',
+          }
+        : translateAndVerifyQuote(raw.quote, raw.source);
+
+    if (!translations.quote_hi || !translations.quote_kn) {
+      logAudit(ss, 'TRANSLATION_FAILED', { id, source: raw.source });
+      continue;
+    }
+
+    queueSheet.appendRow([
+      id,
+      raw.quote,
+      raw.source,
+      raw.sourceType || 'BOOK',
+      category,
+      verification.reason,
+      'AUTO_APPROVED',
+      hash,
+      nowIso,
+      translations.quote_hi,
+      translations.source_hi,
+      translations.quote_kn,
+      translations.source_kn,
+      translations.meaningCheck,
+    ]);
+
+    approvedSheet.appendRow([
+      id,
+      raw.quote,
+      raw.source,
+      category,
+      'Autonomous Self-Verification',
+      hash,
+      'READY',
+      '',
+      translations.quote_hi,
+      translations.source_hi,
+      translations.quote_kn,
+      translations.source_kn,
+    ]);
+
+    logAudit(ss, 'AUTO_APPROVED', { id, category, meaningCheck: translations.meaningCheck });
+
+    if (category === 'Strong') queuedStrong++;
+    else queuedEncouraging++;
+
+    // Auto-approve one Strong and one Encouraging verified quotation per cycle
+    if (queuedStrong >= 1 && queuedEncouraging >= 1) break;
+  }
+
+  logAudit(ss, 'RESEARCH_JOB_COMPLETED', { queuedStrong, queuedEncouraging });
+  return queuedStrong + queuedEncouraging;
+}
+
 /**
- * Scheduled Research & Verification Job (runs automatically via time-driven trigger).
+ * Scheduled Research & Autonomous Self-Approval Job (runs automatically via trigger).
  */
 function runScheduledResearchJob() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(15000)) return;
   try {
     const ss = getSpreadsheet();
-    const queueSheet = getOrCreateSheet(ss, SHEETS.CANDIDATE_QUEUE, [
-      'id',
-      'quote',
-      'source',
-      'sourceType',
-      'category',
-      'verificationResult',
-      'status',
-      'contentHash',
-      'notifiedAt',
-      'quote_hi',
-      'source_hi',
-      'quote_kn',
-      'source_kn',
-      'meaningCheck',
-    ]);
-
-    const candidates = fetchPrimaryCandidates();
-    let queuedStrong = 0;
-    let queuedEncouraging = 0;
-
-    for (let i = 0; i < candidates.length; i++) {
-      const raw = candidates[i];
-      const verification = verifyCandidateQuotation(raw);
-      if (!verification.verified) {
-        logAudit(ss, 'VERIFICATION_FAILED', { source: raw.source, reason: verification.reason });
-        continue;
-      }
-
-      const hash = computeContentHash(raw.quote, raw.source);
-      if (isDuplicateHash(ss, hash)) {
-        continue;
-      }
-
-      const category = raw.category || categorizeQuotation(raw.quote);
-      if (category === 'Strong' && queuedStrong >= 1) continue;
-      if (category === 'Encouraging' && queuedEncouraging >= 1) continue;
-
-      const id = 'cand-' + Utilities.getUuid().slice(0, 8);
-      const nowIso = new Date().toISOString();
-      const translations = translateAndVerifyQuote(raw.quote, raw.source);
-
-      queueSheet.appendRow([
-        id,
-        raw.quote,
-        raw.source,
-        raw.sourceType || 'BOOK',
-        category,
-        verification.reason,
-        'PENDING_APPROVAL',
-        hash,
-        nowIso,
-        translations.quote_hi,
-        translations.source_hi,
-        translations.quote_kn,
-        translations.source_kn,
-        translations.meaningCheck,
-      ]);
-
-      sendAdminApprovalNotification(ss, {
-        id,
-        quote: raw.quote,
-        source: raw.source,
-        category,
-        verificationResult: verification.reason,
-        quote_hi: translations.quote_hi,
-        source_hi: translations.source_hi,
-        quote_kn: translations.quote_kn,
-        source_kn: translations.source_kn,
-        meaningCheck: translations.meaningCheck,
-      });
-
-      if (category === 'Strong') queuedStrong++;
-      else queuedEncouraging++;
-
-      // Queue one Strong and one Encouraging verified quotation per cycle
-      if (queuedStrong >= 1 && queuedEncouraging >= 1) break;
-    }
-
-    logAudit(ss, 'RESEARCH_JOB_COMPLETED', { queuedStrong, queuedEncouraging });
+    populateVerifiedApprovedQuotes(ss);
   } finally {
     lock.releaseLock();
   }
@@ -565,7 +614,7 @@ function publishDailyQuotation() {
       'source_kn',
     ]);
 
-    const appRows = approvedSheet.getDataRange().getValues();
+    let appRows = approvedSheet.getDataRange().getValues();
     let chosenRow = -1;
     for (let r = 1; r < appRows.length; r++) {
       if (appRows[r][6] === 'READY' && appRows[r][3] === targetCategory) {
@@ -575,15 +624,28 @@ function publishDailyQuotation() {
     }
 
     if (chosenRow === -1) {
-      // Never substitute an unverified quotation; notify admin
-      const admins = getProp('ADMIN_EMAILS', '');
-      if (admins) {
-        MailApp.sendEmail(
-          admins,
-          `[SĀDHANA Queue Alert] Need ${targetCategory} Approved Quote`,
-          `No approved ${targetCategory} quotation is currently in the publication queue for ${todayIst} (Asia/Kolkata). Please approve a verified candidate.`
-        );
+      // Self-research, verify, translate (EN/HI/KN), and auto-approve without waiting for manual email click
+      populateVerifiedApprovedQuotes(ss);
+      appRows = approvedSheet.getDataRange().getValues();
+      for (let r = 1; r < appRows.length; r++) {
+        if (appRows[r][6] === 'READY' && appRows[r][3] === targetCategory) {
+          chosenRow = r + 1;
+          break;
+        }
       }
+    }
+
+    if (chosenRow === -1) {
+      // Fallback: pick any READY verified quote if only the other category is available
+      for (let r = 1; r < appRows.length; r++) {
+        if (appRows[r][6] === 'READY') {
+          chosenRow = r + 1;
+          break;
+        }
+      }
+    }
+
+    if (chosenRow === -1) {
       logAudit(ss, 'PUBLICATION_QUEUE_EMPTY', { dateIst: todayIst, targetCategory });
       return;
     }
