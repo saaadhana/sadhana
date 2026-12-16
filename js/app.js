@@ -15,7 +15,7 @@ import {
   readAllSadhanaEntries,
 } from './drive-sheets.js';
 import { saveSadhanaEntry, computeDailyScorePct } from './sadhana-store.js';
-import { fetchPublishedDailyQuote, selectDailyPrabhupadaPhoto } from './wisdom-client.js';
+import { fetchPublishedDailyQuote, getInstantDailyQuote, selectDailyPrabhupadaPhoto } from './wisdom-client.js';
 import { getISTDateKey, getMonthKey } from './timezone.js';
 import { calculateStreak, computeWeeklyAnalytics, computeMonthlyAnalytics } from './analytics.js';
 import { generateCompanionFeedback } from './companion.js';
@@ -380,11 +380,17 @@ function renderLocalizedQuote() {
         : cachedDailyQuote.source;
 }
 
-async function loadDailyQuote() {
+function renderInstantDailyQuote() {
   const photoEl = el('prabhupadaPhoto');
   if (photoEl) {
     photoEl.src = selectDailyPrabhupadaPhoto();
   }
+  cachedDailyQuote = getInstantDailyQuote();
+  renderLocalizedQuote();
+}
+
+async function loadDailyQuote() {
+  renderInstantDailyQuote();
   cachedDailyQuote = await fetchPublishedDailyQuote();
   renderLocalizedQuote();
   const typeEl = el('quoteType');
@@ -649,6 +655,7 @@ function bindEvents() {
 async function init() {
   applyLanguage(getSavedLanguage());
   updateDateLabels();
+  renderInstantDailyQuote();
   bindEvents();
 
   const params = new URLSearchParams(window.location.search);

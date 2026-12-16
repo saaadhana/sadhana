@@ -168,10 +168,11 @@ body{font-family:"Inter","Noto Sans Devanagari","Noto Sans Kannada",-apple-syste
 .practice-glass-body>label{display:block;margin-bottom:6px;font-size:15px;font-weight:600;color:#243530;text-align:center}
 .practice-glass-body .field-with-unit input{text-align:center}
 .japa-input-row{display:flex;align-items:center;gap:6px;width:100%;min-width:0}
-.japa-input-row .field-with-unit{flex:1 1 0%;min-width:0;padding:0 8px}
-.japa-input-row .field-with-unit input{width:100%;min-width:0;text-align:center}
-.inside-shell .japa-step-btn{width:40px!important;height:46px!important;flex:0 0 40px!important;font-size:20px!important}
-@media(max-width:760px){.inside-shell .main-content{width:100%!important;margin-left:0!important;padding:0 16px 96px!important}.inside-shell .practice-grid{grid-template-columns:1fr!important}.inside-shell .practice-card{padding:14px 14px 14px 134px!important;height:178px;min-height:178px}.practice-bg-art{left:8px;width:118px;height:118px}.practice-glass-body{padding:12px 12px!important}}
+.japa-input-row .field-with-unit{flex:1 1 0%;min-width:52px;padding:0 8px}
+.japa-input-row .field-with-unit input{width:100%;min-width:40px;text-align:center;font-size:17px!important;font-weight:700!important;-moz-appearance:textfield}
+#japa::-webkit-inner-spin-button,#japa::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.inside-shell .japa-step-btn{width:38px!important;height:46px!important;flex:0 0 38px!important;font-size:20px!important}
+@media(max-width:760px){.inside-shell .main-content{width:100%!important;margin-left:0!important;padding:0 16px 96px!important}.inside-shell .practice-grid{grid-template-columns:1fr!important}.inside-shell .practice-card{padding:14px 14px 14px 128px!important;height:178px;min-height:178px}.practice-bg-art{left:8px;width:112px;height:112px}.practice-glass-body{padding:12px 10px!important}.inside-shell .japa-step-btn{width:34px!important;flex:0 0 34px!important}}
 /* Keep layout & typography stable across EN / HI / KN without shifting */
 html[lang="hi"] [data-i18n],html[lang="kn"] [data-i18n],html[lang="hi"] .quote-content blockquote,html[lang="kn"] .quote-content blockquote{letter-spacing:0!important;font-kerning:normal}
 .brand{gap:10px!important;align-items:center!important}
